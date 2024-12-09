@@ -58,4 +58,4 @@ jobs:
     - name: Deploy Azure Function App Code
       run: |
         cd ./Functions
-        func azure functionapp publish "projectpg-functionapp-develop" --python
+        func azure functionapp publish "ClipTastrophe-functionapp-develop" --python

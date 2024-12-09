@@ -3,19 +3,19 @@
   "contentVersion": "1.0.0.0",
   "parameters": {
     "resourceGroupName": {
-      "value": "ProjectPG-ResourceGroup"
+      "value": "ClipTastrophe-ResourceGroup"
     },
     "location": {
       "value": "uksouth"
     },
     "functionAppName": {
-      "value": "projectpg-functionapp-prod"
+      "value": "ClipTastrophe-functionapp-prod"
     },
     "appServicePlanName": {
-      "value": "ProjectPG-AppServicePlan"
+      "value": "ClipTastrophe-AppServicePlan"
     },
     "logAnalyticsWorkspaceName": {
-      "value": "ProjectPGLogAnaWS-PROD"
+      "value": "ClipTastropheLogAnaWS-PROD"
     },
     "inboundBlobStorageName": {
       "value": "inbound"
