@@ -23,9 +23,6 @@
     "outboundBlobStorageName": {
       "value": "outbound"
     },
-    "musicBlobStorageName": {
-      "value": "music"
-    },
     "appSettings": {
       "value": [
         {
