@@ -84,15 +84,6 @@ resource outboundContainer 'Microsoft.Storage/storageAccounts/blobServices/conta
   }
 }
 
-// Blob Container: 'music'
-resource musicContainer 'Microsoft.Storage/storageAccounts/blobServices/containers@2021-04-01' = {
-  parent: blobService  // Set the Blob Service as the parent
-  name: musicBlobStorageName  // Just specify the container name
-  properties: {
-    publicAccess: 'None'  // Optional: Control public access (None, Blob, or Container)
-  }
-}
-
 // Define the lifecycle management policy
 resource storageLifecyclePolicy 'Microsoft.Storage/storageAccounts/managementPolicies@2021-04-01' = {
   name: 'default'
