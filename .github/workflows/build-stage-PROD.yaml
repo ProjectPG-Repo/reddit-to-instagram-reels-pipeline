@@ -32,18 +32,7 @@ jobs:
         az deployment sub create \
           --location uksouth \
           --template-file Bicep/main.bicep \
-          --parameters @Bicep/parameters-PROD.json \
-          --parameters keyReferences="[
-                  {\"name\": \"RedditClientId\", \"value\": \"${{ secrets.REDDIT_CLIENT_ID }}\"},
-                  {\"name\": \"RedditClientSecret\", \"value\": \"${{ secrets.REDDIT_CLIENT_SECRET }}\"},
-                  {\"name\": \"RedditUser\", \"value\": \"${{ secrets.REDDIT_USER_AGENT }}\"},
-                  {\"name\": \"InstagramAccountId\", \"value\": \"${{ secrets.INSTAGRAM_ACCOUNT_ID }}\"},
-                  {\"name\": \"InstagramAccessToken\", \"value\": \"${{ secrets.INSTAGRAM_ACCESS_TOKEN }}\"},
-                  {\"name\": \"XAPIKey\", \"value\": \"${{ secrets.X_API_KEY }}\"},
-                  {\"name\": \"XAPISecretKey\", \"value\": \"${{ secrets.X_API_SECRET }}\"},
-                  {\"name\": \"XAccessToken\", \"value\": \"${{ secrets.X_ACCESS_TOKEN }}\"},
-                  {\"name\": \"XAccessTokenSecret\", \"value\": \"${{ secrets.X_TOKEN_SECRET }}\"}
-                ]"
+          --parameters @Bicep/parameters-PROD.json
 
     - name: Install Azure Functions Core Tools
       run: |
@@ -58,4 +47,4 @@ jobs:
     - name: Deploy Azure Function App Code
       run: |
         cd ./Functions
-        func azure functionapp publish "projectpg-functionapp-prod" --python
+        func azure functionapp publish "ClipTastrophe-functionapp-prod" --python

@@ -3,28 +3,25 @@
   "contentVersion": "1.0.0.0",
   "parameters": {
     "resourceGroupName": {
-      "value": "ProjectPG-ResourceGroup"
+      "value": "ClipTastrophe-ResourceGroup"
     },
     "location": {
       "value": "uksouth"
     },
     "functionAppName": {
-      "value": "projectpg-functionapp-prod"
+      "value": "ClipTastrophe-functionapp-prod"
     },
     "appServicePlanName": {
-      "value": "ProjectPG-AppServicePlan"
+      "value": "ClipTastrophe-AppServicePlan"
     },
     "logAnalyticsWorkspaceName": {
-      "value": "ProjectPGLogAnaWS-PROD"
+      "value": "ClipTastropheLogAnaWS-PROD"
     },
     "inboundBlobStorageName": {
       "value": "inbound"
     },
     "outboundBlobStorageName": {
       "value": "outbound"
-    },
-    "musicBlobStorageName": {
-      "value": "music"
     },
     "appSettings": {
       "value": [
@@ -41,32 +38,12 @@
           "value": "~2"
         },
         {
-          "name": "subredditName",
-          "value": "Catmemes"
-        },
-        {
           "name": "inboundBlobStorage",
           "value": "inbound"
         },
         {
           "name": "outboundBlobStorage",
           "value": "outbound"
-        },
-        {
-          "name": "numberOfPostToFetch",
-          "value": "4"
-        },
-        {
-          "name": "instagramTags",
-          "value": "#cat #cats #viral #catmemes #catvideo #kitten #cute #fyp #explorepage #meme #memes #funny #cute"
-        },
-        {
-          "name": "xTags",
-          "value": "#cat #cats #CatsOfTwitter #CatVideo #Kitten #Cute #Viral #Explore #Meme #Memes #Funny #Adorable #CatsOfX"
-        },
-        {
-          "name": "musicBlobStorage",
-          "value": "music"
         }
       ]
     }
