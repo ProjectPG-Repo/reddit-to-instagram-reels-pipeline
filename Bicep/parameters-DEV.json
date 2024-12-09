@@ -1,0 +1,74 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "resourceGroupName": {
+      "value": "ProjectPG-ResourceGroup"
+    },
+    "location": {
+      "value": "uksouth"
+    },
+    "functionAppName": {
+      "value": "projectpg-functionapp-develop"
+    },
+    "appServicePlanName": {
+      "value": "ProjectPG-AppServicePlan"
+    },
+    "logAnalyticsWorkspaceName": {
+      "value": "ProjectPGLogAnaWS-DEV"
+    },
+    "inboundBlobStorageName": {
+      "value": "inbound"
+    },
+    "outboundBlobStorageName": {
+      "value": "outbound"
+    },
+    "musicBlobStorageName": {
+      "value": "music"
+    },
+    "appSettings": {
+      "value": [
+        {
+          "name": "FUNCTIONS_WORKER_RUNTIME",
+          "value": "python"
+        },
+        {
+          "name": "FUNCTIONS_EXTENSION_VERSION",
+          "value": "~4"
+        },
+        {
+          "name": "ApplicationInsightsAgent_EXTENSION_VERSION",
+          "value": "~2"
+        },
+        {
+          "name": "subredditName",
+          "value": "Catmemes"
+        },
+        {
+          "name": "inboundBlobStorage",
+          "value": "inbound"
+        },
+        {
+          "name": "outboundBlobStorage",
+          "value": "outbound"
+        },
+        {
+          "name": "numberOfPostToFetch",
+          "value": "4"
+        },
+        {
+          "name": "instagramTags",
+          "value": "#cat #cats #viral #catmemes #catvideo #kitten #cute #fyp #explorepage #meme #memes #funny #cute"
+        },
+        {
+          "name": "xTags",
+          "value": "#cat #cats #CatsOfTwitter #CatVideo #Kitten #Cute #Viral #Explore #Meme #Memes #Funny #Adorable #CatsOfX"
+        },
+        {
+          "name": "musicBlobStorage",
+          "value": "music"
+        }
+      ]
+    }
+  }
+}
