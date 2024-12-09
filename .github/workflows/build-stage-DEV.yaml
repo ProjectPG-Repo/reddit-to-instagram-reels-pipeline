@@ -34,7 +34,9 @@ jobs:
         az deployment sub create \
           --location uksouth \
           --template-file Bicep/main.bicep \
-          --parameters @Bicep/parameters-DEV.json
+          --parameters @Bicep/parameters-DEV.json \
+          --parameters keyReferences="[
+                ]"
 
     - name: Install Azure Functions Core Tools
       run: |
