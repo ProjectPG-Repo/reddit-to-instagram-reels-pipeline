@@ -34,18 +34,7 @@ jobs:
         az deployment sub create \
           --location uksouth \
           --template-file Bicep/main.bicep \
-          --parameters @Bicep/parameters-DEV.json \
-          --parameters keyReferences="[
-                  {\"name\": \"RedditClientId\", \"value\": \"${{ secrets.REDDIT_CLIENT_ID_DEV }}\"},
-                  {\"name\": \"RedditClientSecret\", \"value\": \"${{ secrets.REDDIT_CLIENT_SECRET_DEV }}\"},
-                  {\"name\": \"RedditUser\", \"value\": \"${{ secrets.REDDIT_USER_AGENT_DEV }}\"},
-                  {\"name\": \"InstagramAccountId\", \"value\": \"${{ secrets.INSTAGRAM_ACCOUNT_ID_DEV }}\"},
-                  {\"name\": \"InstagramAccessToken\", \"value\": \"${{ secrets.INSTAGRAM_ACCESS_TOKEN_DEV }}\"},
-                  {\"name\": \"XAPIKey\", \"value\": \"${{ secrets.X_API_KEY }}\"},
-                  {\"name\": \"XAPISecretKey\", \"value\": \"${{ secrets.X_API_SECRET }}\"},
-                  {\"name\": \"XAccessToken\", \"value\": \"${{ secrets.X_ACCESS_TOKEN }}\"},
-                  {\"name\": \"XAccessTokenSecret\", \"value\": \"${{ secrets.X_TOKEN_SECRET }}\"}
-                ]"
+          --parameters @Bicep/parameters-DEV.json
 
     - name: Install Azure Functions Core Tools
       run: |
