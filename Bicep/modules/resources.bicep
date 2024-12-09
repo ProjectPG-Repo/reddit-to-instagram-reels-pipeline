@@ -6,7 +6,6 @@ param appSettings array
 param logAnalyticsWorkspaceName string
 param inboundBlobStorageName string
 param outboundBlobStorageName string
-param musicBlobStorageName string
 
 var storageAccountName = 'projpg${uniqueString(resourceGroup().id)}'
 var appInsightsName = '${functionAppName}-ai'
