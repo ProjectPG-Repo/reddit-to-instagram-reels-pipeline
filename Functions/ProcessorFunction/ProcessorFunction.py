@@ -55,24 +55,14 @@ def resize_and_overlay_video(input_video_path, output_video_path):
         logging.error(f"Error processing video: {e}")
         return None
 
-def main(myblob: func.InputStream):
-    logging.info(f"Blob trigger function processed blob \nName: {myblob.name}\nSize: {myblob.length} bytes")
+def main(blob: func.InputStream):
+    logging.info(f"Python Blob trigger function processed blob\n"
+                 f"Name: {blob.name}\n"
+                 f"Blob Size: {blob.length} bytes")
 
     try:
-        # Load storage connection string and container details
-        storage_connection_string = os.getenv('AzureWebJobsStorage')
-        inbound_container_name = os.getenv('inboundBlobStorage')
-
-        # Check if blob is empty
-        if myblob.length is None or myblob.length == 0:
-            logging.error("Blob is empty.")
-            return
-
-        # Get blob details
-        blob_service_client = BlobServiceClient.from_connection_string(storage_connection_string)
-
-        logging.info('Blob triggered correctly')
-
+        blob_content = blob.read().decode('utf-8')
+        logging.info(f"Blob content: {blob_content}")
     except Exception as e:
-        logging.error(f"Unexpected error: {e}")
+        logging.error(f"An error occurred while processing the blob: {str(e)}")
 
