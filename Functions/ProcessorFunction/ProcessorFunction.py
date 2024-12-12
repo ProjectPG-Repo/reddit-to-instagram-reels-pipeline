@@ -79,9 +79,7 @@ def resize_and_overlay_video(input_video_path, output_video_path):
                 audio=True,
                 threads=4,
                 preset="ultrafast",
-                ffmpeg_params=["-pix_fmt", "yuv420p"],
-                temp_audiofile=os.path.join(TEMP_DIR, 'temp_audio.mp4'),
-                temp_moviefile=os.path.join(TEMP_DIR, 'temp_video.mp4')
+                ffmpeg_params=["-pix_fmt", "yuv420p"]
             )
         return output_video_path
     except Exception as e:
