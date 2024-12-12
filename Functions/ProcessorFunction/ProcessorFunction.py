@@ -1,17 +1,20 @@
 import os
 import logging
+import tempfile
+import traceback
+import azure.functions as func
 from azure.storage.blob import BlobServiceClient
 from moviepy.editor import VideoFileClip, CompositeVideoClip, ColorClip
-import azure.functions as func
-import tempfile
-
-storage_connection_string = os.getenv('AzureWebJobsStorage')
-inbound_container_name = os.getenv('inboundBlobStorage')
-outbound_container_name = os.getenv('outboundBlobStorage')
 
 # Create a custom temporary directory that is guaranteed to be writable
 TEMP_DIR = tempfile.mkdtemp()
 os.environ["IMAGEIO_TEMP"] = TEMP_DIR
+os.environ["TMPDIR"] = TEMP_DIR
+
+# Retrieve connection strings and container names
+storage_connection_string = os.getenv('AzureWebJobsStorage')
+inbound_container_name = os.getenv('inboundBlobStorage')
+outbound_container_name = os.getenv('outboundBlobStorage')
 
 def initialize_blob_service(connection_string):
     """Initialize the Blob Service Client."""
@@ -32,10 +35,31 @@ def list_blobs(container_client):
         logging.error(f"Error listing blobs: {e}")
         raise e
 
+def verify_temp_directory_writability():
+    """Verify that the temporary directory is writable."""
+    try:
+        test_file = os.path.join(TEMP_DIR, 'writetest.txt')
+        with open(test_file, 'w') as f:
+            f.write('test')
+        os.remove(test_file)
+        logging.info(f"Temporary directory {TEMP_DIR} is writable.")
+        return True
+    except IOError as write_error:
+        logging.error(f"Cannot write to temp directory {TEMP_DIR}: {write_error}")
+        return False
+
 def resize_and_overlay_video(input_video_path, output_video_path):
     try:
+        # Verify temp directory writability
+        if not verify_temp_directory_writability():
+            raise IOError("Temporary directory is not writable")
+
         # Ensure the output directory exists and is writable
         os.makedirs(os.path.dirname(output_video_path), exist_ok=True)
+
+        # Create a guaranteed writable temporary audio file
+        with tempfile.NamedTemporaryFile(suffix='.mp4', delete=False, dir=TEMP_DIR) as temp_audio:
+            temp_audio_path = temp_audio.name
 
         with VideoFileClip(input_video_path) as video:
             # Calculate new dimensions for 9:16 aspect ratio
@@ -79,12 +103,19 @@ def resize_and_overlay_video(input_video_path, output_video_path):
                 audio=True,
                 threads=4,
                 preset="ultrafast",
-                ffmpeg_params=["-pix_fmt", "yuv420p"]
+                ffmpeg_params=["-pix_fmt", "yuv420p"],
+                temp_audiofile=temp_audio_path  # Use the guaranteed writable temp audio file
             )
+
+        # Clean up the temporary audio file
+        try:
+            os.unlink(temp_audio_path)
+        except Exception as cleanup_error:
+            logging.error(f"Error cleaning up temporary audio file: {cleanup_error}")
+
         return output_video_path
     except Exception as e:
         logging.error(f"Error processing video: {e}")
-        import traceback
         logging.error(traceback.format_exc())
         return None
     
@@ -111,7 +142,7 @@ def main(blob: func.InputStream):
         input_file_path = os.path.join(TEMP_DIR, input_blob_name)
         output_file_path = os.path.join(TEMP_DIR, f'processed_{input_blob_name}')
 
-        # Ensure the /tmp directory exists and is writable
+        # Ensure the directories exist
         os.makedirs(os.path.dirname(input_file_path), exist_ok=True)
         os.makedirs(os.path.dirname(output_file_path), exist_ok=True)
 
@@ -144,7 +175,6 @@ def main(blob: func.InputStream):
 
     except Exception as e:
         logging.error(f"Error processing blob {blob.name}: {e}")
-        import traceback
         logging.error(traceback.format_exc())
 
     finally:
