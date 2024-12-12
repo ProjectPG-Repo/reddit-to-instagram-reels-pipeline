@@ -3,13 +3,15 @@ import logging
 from azure.storage.blob import BlobServiceClient
 from moviepy.editor import VideoFileClip, CompositeVideoClip, ColorClip
 import azure.functions as func
+import tempfile
 
 storage_connection_string = os.getenv('AzureWebJobsStorage')
 inbound_container_name = os.getenv('inboundBlobStorage')
 outbound_container_name = os.getenv('outboundBlobStorage')
 
-# Set IMAGEIO_TEMP to make MoviePy/FFMPEG use /tmp for temp files
-os.environ["IMAGEIO_TEMP"] = "/tmp"
+# Create a custom temporary directory that is guaranteed to be writable
+TEMP_DIR = tempfile.mkdtemp()
+os.environ["IMAGEIO_TEMP"] = TEMP_DIR
 
 def initialize_blob_service(connection_string):
     """Initialize the Blob Service Client."""
@@ -78,8 +80,8 @@ def resize_and_overlay_video(input_video_path, output_video_path):
                 threads=4,
                 preset="ultrafast",
                 ffmpeg_params=["-pix_fmt", "yuv420p"],
-                temp_audiofile=os.path.join('/tmp', 'temp_audio.mp4'),
-                temp_moviefile=os.path.join('/tmp', 'temp_video.mp4')
+                temp_audiofile=os.path.join(TEMP_DIR, 'temp_audio.mp4'),
+                temp_moviefile=os.path.join(TEMP_DIR, 'temp_video.mp4')
             )
         return output_video_path
     except Exception as e:
@@ -108,8 +110,8 @@ def main(blob: func.InputStream):
             return
 
         # Download the input blob to a temporary local file
-        input_file_path = os.path.join('/tmp', input_blob_name)
-        output_file_path = os.path.join('/tmp', f'processed_{input_blob_name}')
+        input_file_path = os.path.join(TEMP_DIR, input_blob_name)
+        output_file_path = os.path.join(TEMP_DIR, f'processed_{input_blob_name}')
 
         # Ensure the /tmp directory exists and is writable
         os.makedirs(os.path.dirname(input_file_path), exist_ok=True)
