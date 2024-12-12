@@ -32,6 +32,9 @@ def list_blobs(container_client):
 
 def resize_and_overlay_video(input_video_path, output_video_path):
     try:
+        # Ensure the output directory exists and is writable
+        os.makedirs(os.path.dirname(output_video_path), exist_ok=True)
+
         with VideoFileClip(input_video_path) as video:
             # Calculate new dimensions for 9:16 aspect ratio
             target_aspect = 9 / 16
@@ -66,7 +69,7 @@ def resize_and_overlay_video(input_video_path, output_video_path):
             # Set audio
             final_video.audio = video.audio
 
-            # Write final video
+            # Write final video with explicit temporary directory
             final_video.write_videofile(
                 output_video_path,
                 remove_temp=True,
@@ -74,13 +77,17 @@ def resize_and_overlay_video(input_video_path, output_video_path):
                 audio=True,
                 threads=4,
                 preset="ultrafast",
-                ffmpeg_params=["-pix_fmt", "yuv420p"]
+                ffmpeg_params=["-pix_fmt", "yuv420p"],
+                temp_audiofile=os.path.join('/tmp', 'temp_audio.mp4'),
+                temp_moviefile=os.path.join('/tmp', 'temp_video.mp4')
             )
         return output_video_path
     except Exception as e:
         logging.error(f"Error processing video: {e}")
+        import traceback
+        logging.error(traceback.format_exc())
         return None
-
+    
 def main(blob: func.InputStream):
     # Initialize the Blob Service Client
     blob_service_client = initialize_blob_service(storage_connection_string)
@@ -88,8 +95,7 @@ def main(blob: func.InputStream):
         logging.error("Failed to initialize blob service.")
         return
 
-    # Get the inbound and outbound container clients
-    inbound_container_client = get_container_client(blob_service_client, inbound_container_name)
+    # Get the outbound container client
     outbound_container_client = get_container_client(blob_service_client, outbound_container_name)
 
     try:
@@ -105,19 +111,27 @@ def main(blob: func.InputStream):
         input_file_path = os.path.join('/tmp', input_blob_name)
         output_file_path = os.path.join('/tmp', f'processed_{input_blob_name}')
 
-        # Ensure the /tmp directory exists
+        # Ensure the /tmp directory exists and is writable
         os.makedirs(os.path.dirname(input_file_path), exist_ok=True)
+        os.makedirs(os.path.dirname(output_file_path), exist_ok=True)
 
         # Download the blob from inbound container
         with open(input_file_path, 'wb') as input_file:
             input_file.write(blob.read())
 
         logging.info(f"Processing video: {input_blob_name}")
+        logging.info(f"Input file path: {input_file_path}")
+        logging.info(f"Output file path: {output_file_path}")
+
+        # Verify input file exists and is readable
+        if not os.path.exists(input_file_path):
+            logging.error(f"Input file does not exist: {input_file_path}")
+            return
 
         # Process the video using resize_and_overlay_video function
         processed_video_path = resize_and_overlay_video(input_file_path, output_file_path)
 
-        if processed_video_path:
+        if processed_video_path and os.path.exists(processed_video_path):
             # Upload the processed video to the outbound container
             with open(processed_video_path, 'rb') as output_file:
                 outbound_container_client.upload_blob(
@@ -130,6 +144,8 @@ def main(blob: func.InputStream):
 
     except Exception as e:
         logging.error(f"Error processing blob {blob.name}: {e}")
+        import traceback
+        logging.error(traceback.format_exc())
 
     finally:
         # Clean up temporary files
