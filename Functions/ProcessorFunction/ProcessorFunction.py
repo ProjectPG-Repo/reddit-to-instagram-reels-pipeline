@@ -4,6 +4,32 @@ from azure.storage.blob import BlobServiceClient
 from moviepy.editor import VideoFileClip, CompositeVideoClip, ColorClip
 import azure.functions as func
 
+storage_connection_string = os.getenv('AzureWebJobsStorage')
+inbound_container_name = os.getenv('inboundBlobStorage')
+outbound_container_name = os.getenv('outboundBlobStorage')
+
+# Set IMAGEIO_TEMP to make MoviePy/FFMPEG use /tmp for temp files
+os.environ["IMAGEIO_TEMP"] = "/tmp"
+
+def initialize_blob_service(connection_string):
+    """Initialize the Blob Service Client."""
+    if not connection_string:
+        logging.error("Azure Blob Storage connection string is missing.")
+        return None
+    return BlobServiceClient.from_connection_string(connection_string)
+
+def get_container_client(blob_service_client, container_name):
+    """Get the container client."""
+    return blob_service_client.get_container_client(container_name)
+
+def list_blobs(container_client):
+    """List all blobs in a container."""
+    try:
+        return list(container_client.list_blobs())
+    except Exception as e:
+        logging.error(f"Error listing blobs: {e}")
+        raise e
+
 def resize_and_overlay_video(input_video_path, output_video_path):
     try:
         with VideoFileClip(input_video_path) as video:
@@ -56,13 +82,15 @@ def resize_and_overlay_video(input_video_path, output_video_path):
         return None
 
 def main(blob: func.InputStream):
-    logging.info(f"Python Blob trigger function processed blob\n"
-                 f"Name: {blob.name}\n"
-                 f"Blob Size: {blob.length} bytes")
+    # Initialize the Blob Service Client
+    blob_service_client = initialize_blob_service(storage_connection_string)
+    if not blob_service_client:
+        logging.error("Failed to initialize blob service.")
+        return
 
-    try:
-        blob_content = blob.read().decode('utf-8')
-        logging.info(f"Blob content: {blob_content}")
-    except Exception as e:
-        logging.error(f"An error occurred while processing the blob: {str(e)}")
+    # Get the inbound and outbound container clients
+    inbound_container_client = get_container_client(blob_service_client, inbound_container_name)
+    outbound_container_client = get_container_client(blob_service_client, outbound_container_name)
+
+    logging.info('Connected to containers')
 
