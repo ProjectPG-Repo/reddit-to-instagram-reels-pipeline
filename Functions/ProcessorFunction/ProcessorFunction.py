@@ -106,13 +106,7 @@ def resize_and_overlay_video(input_video_path, output_video_path):
                 ffmpeg_params=["-pix_fmt", "yuv420p"],
                 temp_audiofile=temp_audio_path  # Use the guaranteed writable temp audio file
             )
-
-        # Clean up the temporary audio file
-        try:
-            os.unlink(temp_audio_path)
-        except Exception as cleanup_error:
-            logging.error(f"Error cleaning up temporary audio file: {cleanup_error}")
-
+            
         return output_video_path
     except Exception as e:
         logging.error(f"Error processing video: {e}")
