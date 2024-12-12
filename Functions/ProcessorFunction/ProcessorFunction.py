@@ -92,5 +92,3 @@ def main(blob: func.InputStream):
     inbound_container_client = get_container_client(blob_service_client, inbound_container_name)
     outbound_container_client = get_container_client(blob_service_client, outbound_container_name)
 
-    logging.info('Connected to containers')
-
