@@ -92,5 +92,51 @@ def main(blob: func.InputStream):
     inbound_container_client = get_container_client(blob_service_client, inbound_container_name)
     outbound_container_client = get_container_client(blob_service_client, outbound_container_name)
 
-    logging.info('Connected to containers')
+    try:
+        # Get the name of the uploaded blob
+        input_blob_name = blob.name
 
+        # Check if the uploaded file is an MP4
+        if not input_blob_name.lower().endswith('.mp4'):
+            logging.info(f"Skipping non-MP4 file: {input_blob_name}")
+            return
+
+        # Download the input blob to a temporary local file
+        input_file_path = os.path.join('/tmp', input_blob_name)
+        output_file_path = os.path.join('/tmp', f'processed_{input_blob_name}')
+
+        # Ensure the /tmp directory exists
+        os.makedirs(os.path.dirname(input_file_path), exist_ok=True)
+
+        # Download the blob from inbound container
+        with open(input_file_path, 'wb') as input_file:
+            input_file.write(blob.read())
+
+        logging.info(f"Processing video: {input_blob_name}")
+
+        # Process the video using resize_and_overlay_video function
+        processed_video_path = resize_and_overlay_video(input_file_path, output_file_path)
+
+        if processed_video_path:
+            # Upload the processed video to the outbound container
+            with open(processed_video_path, 'rb') as output_file:
+                outbound_container_client.upload_blob(
+                    name=f'processed_{input_blob_name}', 
+                    data=output_file
+                )
+            logging.info(f"Successfully processed and uploaded: processed_{input_blob_name}")
+        else:
+            logging.error(f"Failed to process video: {input_blob_name}")
+
+    except Exception as e:
+        logging.error(f"Error processing blob {blob.name}: {e}")
+
+    finally:
+        # Clean up temporary files
+        try:
+            if os.path.exists(input_file_path):
+                os.remove(input_file_path)
+            if os.path.exists(output_file_path):
+                os.remove(output_file_path)
+        except Exception as cleanup_error:
+            logging.error(f"Error cleaning up temporary files: {cleanup_error}")
