@@ -3,6 +3,7 @@ import logging
 import tempfile
 import shutil
 import traceback
+import time
 import azure.functions as func
 from azure.storage.blob import BlobServiceClient
 from moviepy.editor import VideoFileClip, CompositeVideoClip, ColorClip
@@ -17,6 +18,14 @@ os.environ["TMPDIR"] = TEMP_DIR
 storage_connection_string = os.getenv('AzureWebJobsStorage')
 inbound_container_name = os.getenv('inboundBlobStorage')
 outbound_container_name = os.getenv('outboundBlobStorage')
+
+def calculate_timeout(video_duration):
+    base_processing_time = 60  # 1 minute in seconds
+    dynamic_multiplier = 4    # 4 seconds per second of video
+    leeway_buffer = 120       # 2 minutes in seconds
+
+    timeout_time = base_processing_time + (video_duration * dynamic_multiplier) + leeway_buffer
+    return timeout_time
 
 def initialize_blob_service(connection_string):
     """Initialize the Blob Service Client."""
@@ -36,6 +45,8 @@ def resize_and_overlay_video(input_video_path, output_video_path):
             temp_audio_path = temp_audio.name
 
         with VideoFileClip(input_video_path) as video:
+            video_duration = video.duration
+
             # Calculate new dimensions for 9:16 aspect ratio
             target_aspect = 9 / 16
             original_aspect = video.size[0] / video.size[1]
@@ -52,7 +63,7 @@ def resize_and_overlay_video(input_video_path, output_video_path):
             new_height = new_height if new_height % 2 == 0 else new_height + 1
 
             resized_video = video.resize(newsize=(min(video.size[0], new_width), 
-                                                  min(video.size[1], new_height)))
+                                                 min(video.size[1], new_height)))
 
             # Create background
             background = ColorClip(size=(new_width, new_height), color=(100, 65, 165), duration=video.duration)
@@ -81,11 +92,11 @@ def resize_and_overlay_video(input_video_path, output_video_path):
                 temp_audiofile=temp_audio_path  # Use the guaranteed writable temp audio file
             )
             
-        return output_video_path
+        return output_video_path, video_duration
     except Exception as e:
         logging.error(f"Error processing video: {e}")
         logging.error(traceback.format_exc())
-        return None
+        return None, None
     
 def main(blob: func.InputStream):
     # Initialize the Blob Service Client
@@ -127,8 +138,22 @@ def main(blob: func.InputStream):
             logging.error(f"Input file does not exist: {input_file_path}")
             return
 
+        # Start timing the video processing
+        start_time = time.time()
+
         # Process the video using resize_and_overlay_video function
-        processed_video_path = resize_and_overlay_video(input_file_path, output_file_path)
+        processed_video_path, video_duration = resize_and_overlay_video(input_file_path, output_file_path)
+
+        # Calculate the expected processing timeout dynamically
+        if video_duration:
+            expected_time = calculate_timeout(video_duration)
+        else:
+            expected_time = 300  # Default to 5 minutes if video duration is unavailable
+
+        # Check elapsed time
+        elapsed_time = time.time() - start_time
+        if elapsed_time > expected_time:
+            raise TimeoutError(f"Video processing exceeded expected time of {expected_time} seconds.")
 
         if processed_video_path and os.path.exists(processed_video_path):
             # Upload the processed video to the outbound container
@@ -140,6 +165,10 @@ def main(blob: func.InputStream):
             logging.info(f"Successfully processed and uploaded: processed_{input_blob_name}")
         else:
             logging.error(f"Failed to process video: {input_blob_name}")
+
+    except TimeoutError as te:
+        logging.warning(f"Retry triggered due to timeout: {te}")
+        raise  # Re-raise the exception to trigger a retry
 
     except Exception as e:
         logging.error(f"Error processing blob {blob.name}: {e}")

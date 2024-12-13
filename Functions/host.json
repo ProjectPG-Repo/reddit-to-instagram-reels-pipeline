@@ -15,7 +15,7 @@
     "blobs": {
       "maxDegreeOfParallelism": 1,
       "batchSize": 1,
-      "pollingInterval": "00:00:30"
+      "pollingInterval": "00:00:05"
     }
   },
   "retry": {
