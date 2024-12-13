@@ -14,7 +14,7 @@
   "extensions": {
     "blobs": {
       "maxDegreeOfParallelism": 1,
-      "batchSize": 4,
+      "batchSize": 1,
       "pollingInterval": "00:00:05"
     }
   },
