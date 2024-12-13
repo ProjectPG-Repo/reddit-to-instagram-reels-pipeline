@@ -138,23 +138,9 @@ def main(blob: func.InputStream):
         if not os.path.exists(input_file_path):
             logging.error(f"Input file does not exist: {input_file_path}")
             return
-
-        # Start timing the video processing
-        start_time = time.time()
-
+        
         # Process the video using resize_and_overlay_video function
-        processed_video_path, video_duration = resize_and_overlay_video(input_file_path, output_file_path)
-
-        # Calculate the expected processing time
-        if video_duration:
-            expected_time = video_duration * PROCESSING_TIME_MULTIPLIER
-        else:
-            expected_time = 240  # Default to 4 minutes if video duration is unavailable
-
-        # Check elapsed time
-        elapsed_time = time.time() - start_time
-        if elapsed_time > expected_time:
-            raise TimeoutError(f"Video processing exceeded expected time of {expected_time} seconds.")
+        processed_video_path = resize_and_overlay_video(input_file_path, output_file_path)
 
         if processed_video_path and os.path.exists(processed_video_path):
             # Upload the processed video to the outbound container
