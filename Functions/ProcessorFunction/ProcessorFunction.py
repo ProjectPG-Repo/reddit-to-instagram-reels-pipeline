@@ -3,7 +3,6 @@ import logging
 import tempfile
 import shutil
 import traceback
-import time
 import azure.functions as func
 from azure.storage.blob import BlobServiceClient
 from moviepy.editor import VideoFileClip, CompositeVideoClip, ColorClip
@@ -16,7 +15,6 @@ os.environ["TMPDIR"] = TEMP_DIR
 
 # Retrieve connection strings and container names
 storage_connection_string = os.getenv('AzureWebJobsStorage')
-inbound_container_name = os.getenv('inboundBlobStorage')
 outbound_container_name = os.getenv('outboundBlobStorage')
 
 def initialize_blob_service(connection_string):
@@ -37,7 +35,6 @@ def resize_and_overlay_video(input_video_path, output_video_path):
             temp_audio_path = temp_audio.name
 
         with VideoFileClip(input_video_path) as video:
-            video_duration = video.duration
 
             # Calculate new dimensions for 9:16 aspect ratio
             target_aspect = 9 / 16
@@ -84,6 +81,7 @@ def resize_and_overlay_video(input_video_path, output_video_path):
                 temp_audiofile=temp_audio_path  # Use the guaranteed writable temp audio file
             )
             
+        logging.info("Video processing complete")
         return output_video_path
     except Exception as e:
         logging.error(f"Error processing video: {e}")
@@ -91,11 +89,6 @@ def resize_and_overlay_video(input_video_path, output_video_path):
         return None
     
 def main(blob: func.InputStream):
-
-    # Sleep to allow the blob to finish processing (e.g., upload or other background operations)
-    sleep_duration = 10  # Adjust based on the expected time for blob readiness
-    logging.info(f"Sleeping for {sleep_duration} seconds to allow blob processing.")
-    time.sleep(sleep_duration)
 
     # Initialize the Blob Service Client
     blob_service_client = initialize_blob_service(storage_connection_string)
