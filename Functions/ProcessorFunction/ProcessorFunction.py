@@ -5,9 +5,11 @@ import traceback
 import azure.functions as func
 from azure.storage.blob import BlobServiceClient
 from moviepy.editor import VideoFileClip, CompositeVideoClip, ColorClip
+import uuid
 
-# Create a custom temporary directory that is guaranteed to be writable
-TEMP_DIR = tempfile.mkdtemp()
+
+# Create a unique temporary directory for each invocation
+TEMP_DIR = tempfile.mkdtemp(prefix=f"video_processing_{uuid.uuid4().hex}_")
 os.environ["IMAGEIO_TEMP"] = TEMP_DIR
 os.environ["TMPDIR"] = TEMP_DIR
 
