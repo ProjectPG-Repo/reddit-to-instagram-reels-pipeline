@@ -119,6 +119,7 @@ resource storageLifecyclePolicy 'Microsoft.Storage/storageAccounts/managementPol
 
 
 // App Service Plan
+/*
 resource appServicePlan 'Microsoft.Web/serverfarms@2021-02-01' = {
   name: appServicePlanName
   location: location
@@ -132,6 +133,7 @@ resource appServicePlan 'Microsoft.Web/serverfarms@2021-02-01' = {
     reserved: true // This makes it a Linux host
   }
 }
+  */
 
 resource logAnalytics 'Microsoft.OperationalInsights/workspaces@2021-06-01' = {
   name: logAnalyticsWorkspaceName
