@@ -3,6 +3,7 @@ import logging
 import tempfile
 import shutil
 import traceback
+import time
 import azure.functions as func
 from azure.storage.blob import BlobServiceClient
 from moviepy.editor import VideoFileClip, CompositeVideoClip, ColorClip
@@ -28,9 +29,27 @@ def get_container_client(blob_service_client, container_name):
     """Get the container client."""
     return blob_service_client.get_container_client(container_name)
 
+def download_blob_with_retries(blob, file_path, retries=3, delay=5):
+    """Download blob with retry logic."""
+    attempt = 0
+    while attempt < retries:
+        try:
+            with open(file_path, 'wb') as file:
+                file.write(blob.read())
+            logging.info("Blob downloaded successfully.")
+            return True
+        except Exception as e:
+            attempt += 1
+            logging.warning(f"Attempt {attempt} to download blob failed: {e}")
+            if attempt < retries:
+                logging.info(f"Retrying download in {delay} seconds...")
+                time.sleep(delay)
+            else:
+                logging.error("Failed to download blob after all retries.")
+    return False
+
 def resize_and_overlay_video(input_video_path, output_video_path):
     try:
-        # Create a guaranteed writable temporary audio file
         with tempfile.NamedTemporaryFile(suffix='.mp4', delete=False, dir=TEMP_DIR) as temp_audio:
             temp_audio_path = temp_audio.name
 
@@ -87,49 +106,41 @@ def resize_and_overlay_video(input_video_path, output_video_path):
         logging.error(f"Error processing video: {e}")
         logging.error(traceback.format_exc())
         return None
-    
+
 def main(blob: func.InputStream):
-
-    # Initialize the Blob Service Client
-    blob_service_client = initialize_blob_service(storage_connection_string)
-    if not blob_service_client:
-        logging.error("Failed to initialize blob service.")
-        return
-
-    # Get the outbound container client
-    outbound_container_client = get_container_client(blob_service_client, outbound_container_name)
-
+    # Generate a unique temporary directory for this execution
+    temp_dir = tempfile.mkdtemp(prefix=f"video_processing_{uuid.uuid4().hex}_")
+    
     try:
+        # Initialize Blob Service Client
+        blob_service_client = initialize_blob_service(storage_connection_string)
+        if not blob_service_client:
+            logging.error("Failed to initialize blob service.")
+            return
+
+        outbound_container_client = get_container_client(blob_service_client, outbound_container_name)
+
         # Get the name of the uploaded blob
         input_blob_name = blob.name
-
-        # Check if the uploaded file is an MP4
         if not input_blob_name.lower().endswith('.mp4'):
             logging.info(f"Skipping non-MP4 file: {input_blob_name}")
             return
 
-        # Download the input blob to a temporary local file
-        input_file_path = os.path.join(TEMP_DIR, input_blob_name)
-        output_file_path = os.path.join(TEMP_DIR, f'processed_{input_blob_name}')
+        # Define paths for input and output files
+        input_file_path = os.path.join(temp_dir, input_blob_name)
+        output_file_path = os.path.join(temp_dir, f'processed_{input_blob_name}')
 
         # Ensure the directories exist
         os.makedirs(os.path.dirname(input_file_path), exist_ok=True)
         os.makedirs(os.path.dirname(output_file_path), exist_ok=True)
 
-        # Download the blob from inbound container
-        with open(input_file_path, 'wb') as input_file:
-            input_file.write(blob.read())
-
-        logging.info(f"Processing video: {input_blob_name}")
-        logging.info(f"Input file path: {input_file_path}")
-        logging.info(f"Output file path: {output_file_path}")
-
-        # Verify input file exists and is readable
-        if not os.path.exists(input_file_path):
-            logging.error(f"Input file does not exist: {input_file_path}")
+        # Download blob with retries
+        if not download_blob_with_retries(blob, input_file_path):
+            logging.error("Blob download failed. Aborting processing.")
             return
-        
-        # Process the video using resize_and_overlay_video function
+
+        # Process video
+        logging.info(f"Processing video: {input_blob_name}")
         processed_video_path = resize_and_overlay_video(input_file_path, output_file_path)
 
         if processed_video_path and os.path.exists(processed_video_path):
@@ -143,17 +154,10 @@ def main(blob: func.InputStream):
         else:
             logging.error(f"Failed to process video: {input_blob_name}")
 
-    except TimeoutError as te:
-        logging.warning(f"Retry triggered due to timeout: {te}")
-        raise  # Re-raise the exception to trigger a retry
-
     except Exception as e:
-        logging.error(f"Error processing blob {blob.name}: {e}")
+        logging.error(f"Error during processing: {e}")
         logging.error(traceback.format_exc())
 
     finally:
-        # Clean up temporary files and directories
-        try:
-            shutil.rmtree(TEMP_DIR, ignore_errors=True)
-        except Exception as cleanup_error:
-            logging.error(f"Error cleaning up temporary directory {TEMP_DIR}: {cleanup_error}")
+        # Cleanup the temporary directory
+        shutil.rmtree(temp_dir, ignore_errors=True)
