@@ -49,11 +49,14 @@ def download_blob_with_retries(blob, file_path, retries=3, delay=5):
     return False
 
 def resize_and_overlay_video(input_video_path, output_video_path):
+    logging.info(f"Starting video resize and overlay: {input_video_path}")
     try:
         with tempfile.NamedTemporaryFile(suffix='.mp4', delete=False, dir=TEMP_DIR) as temp_audio:
             temp_audio_path = temp_audio.name
 
         with VideoFileClip(input_video_path) as video:
+
+            logging.info(f"Original video dimensions: {video.size}")
 
             # Calculate new dimensions for 9:16 aspect ratio
             target_aspect = 9 / 16
@@ -66,19 +69,27 @@ def resize_and_overlay_video(input_video_path, output_video_path):
                 new_height = video.size[1]
                 new_width = int(new_height * target_aspect)
 
+            logging.info(f"Calculated dimensions: new_width={new_width}, new_height={new_height}")
+
             # Ensure dimensions are even
             new_width = new_width if new_width % 2 == 0 else new_width + 1
             new_height = new_height if new_height % 2 == 0 else new_height + 1
 
+            logging.info(f"Adjusted dimensions for even values: new_width={new_width}, new_height={new_height}")
+
             resized_video = video.resize(newsize=(min(video.size[0], new_width), 
                                                  min(video.size[1], new_height)))
 
+            logging.info(f"Resized video dimensions: {resized_video.size}")
+
             # Create background
             background = ColorClip(size=(new_width, new_height), color=(100, 65, 165), duration=video.duration)
+            logging.info("Background clip created.")
 
             # Calculate position
             x_offset = (new_width - resized_video.size[0]) // 2
             y_offset = (new_height - resized_video.size[1]) // 2
+            logging.info(f"Video position offsets: x_offset={x_offset}, y_offset={y_offset}")
 
             final_video = CompositeVideoClip([
                 background,
@@ -89,6 +100,7 @@ def resize_and_overlay_video(input_video_path, output_video_path):
             final_video.audio = video.audio
 
             # Write final video
+            logging.info(f"Writing final video to: {output_video_path}")
             final_video.write_videofile(
                 output_video_path,
                 remove_temp=True,
@@ -99,8 +111,8 @@ def resize_and_overlay_video(input_video_path, output_video_path):
                 ffmpeg_params=["-pix_fmt", "yuv420p"],
                 temp_audiofile=temp_audio_path  # Use the guaranteed writable temp audio file
             )
-            
-        logging.info("Video processing complete")
+
+        logging.info(f"Video processing complete: {output_video_path}")
         return output_video_path
     except Exception as e:
         logging.error(f"Error processing video: {e}")
