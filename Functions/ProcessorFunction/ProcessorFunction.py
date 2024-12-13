@@ -84,11 +84,11 @@ def resize_and_overlay_video(input_video_path, output_video_path):
                 temp_audiofile=temp_audio_path  # Use the guaranteed writable temp audio file
             )
             
-        return output_video_path, video_duration
+        return output_video_path
     except Exception as e:
         logging.error(f"Error processing video: {e}")
         logging.error(traceback.format_exc())
-        return None, None
+        return None
     
 def main(blob: func.InputStream):
 
