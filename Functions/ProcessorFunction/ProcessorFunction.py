@@ -19,9 +19,6 @@ storage_connection_string = os.getenv('AzureWebJobsStorage')
 inbound_container_name = os.getenv('inboundBlobStorage')
 outbound_container_name = os.getenv('outboundBlobStorage')
 
-# Expected processing time multiplier (e.g., 12 seconds per 1 second of video duration)
-PROCESSING_TIME_MULTIPLIER = 12
-
 def initialize_blob_service(connection_string):
     """Initialize the Blob Service Client."""
     if not connection_string:
