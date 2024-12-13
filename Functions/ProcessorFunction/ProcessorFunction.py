@@ -94,6 +94,12 @@ def resize_and_overlay_video(input_video_path, output_video_path):
         return None, None
     
 def main(blob: func.InputStream):
+
+    # Sleep to allow the blob to finish processing (e.g., upload or other background operations)
+    sleep_duration = 10  # Adjust based on the expected time for blob readiness
+    logging.info(f"Sleeping for {sleep_duration} seconds to allow blob processing.")
+    time.sleep(sleep_duration)
+
     # Initialize the Blob Service Client
     blob_service_client = initialize_blob_service(storage_connection_string)
     if not blob_service_client:
