@@ -19,14 +19,6 @@ storage_connection_string = os.getenv('AzureWebJobsStorage')
 inbound_container_name = os.getenv('inboundBlobStorage')
 outbound_container_name = os.getenv('outboundBlobStorage')
 
-def calculate_timeout(video_duration):
-    base_processing_time = 60  # 1 minute in seconds
-    dynamic_multiplier = 4    # 4 seconds per second of video
-    leeway_buffer = 120       # 2 minutes in seconds
-
-    timeout_time = base_processing_time + (video_duration * dynamic_multiplier) + leeway_buffer
-    return timeout_time
-
 def initialize_blob_service(connection_string):
     """Initialize the Blob Service Client."""
     if not connection_string:
@@ -99,6 +91,12 @@ def resize_and_overlay_video(input_video_path, output_video_path):
         return None, None
     
 def main(blob: func.InputStream):
+
+    # Sleep to allow the blob to finish processing (e.g., upload or other background operations)
+    sleep_duration = 10  # Adjust based on the expected time for blob readiness
+    logging.info(f"Sleeping for {sleep_duration} seconds to allow blob processing.")
+    time.sleep(sleep_duration)
+
     # Initialize the Blob Service Client
     blob_service_client = initialize_blob_service(storage_connection_string)
     if not blob_service_client:
@@ -137,23 +135,9 @@ def main(blob: func.InputStream):
         if not os.path.exists(input_file_path):
             logging.error(f"Input file does not exist: {input_file_path}")
             return
-
-        # Start timing the video processing
-        start_time = time.time()
-
+        
         # Process the video using resize_and_overlay_video function
-        processed_video_path, video_duration = resize_and_overlay_video(input_file_path, output_file_path)
-
-        # Calculate the expected processing timeout dynamically
-        if video_duration:
-            expected_time = calculate_timeout(video_duration)
-        else:
-            expected_time = 300  # Default to 5 minutes if video duration is unavailable
-
-        # Check elapsed time
-        elapsed_time = time.time() - start_time
-        if elapsed_time > expected_time:
-            raise TimeoutError(f"Video processing exceeded expected time of {expected_time} seconds.")
+        processed_video_path = resize_and_overlay_video(input_file_path, output_file_path)
 
         if processed_video_path and os.path.exists(processed_video_path):
             # Upload the processed video to the outbound container
