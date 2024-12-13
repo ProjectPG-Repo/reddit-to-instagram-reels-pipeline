@@ -19,8 +19,13 @@ storage_connection_string = os.getenv('AzureWebJobsStorage')
 inbound_container_name = os.getenv('inboundBlobStorage')
 outbound_container_name = os.getenv('outboundBlobStorage')
 
-# Expected processing time multiplier (e.g., 12 seconds per 1 second of video duration)
-PROCESSING_TIME_MULTIPLIER = 12
+def calculate_timeout(video_duration):
+    base_processing_time = 60  # 1 minute in seconds
+    dynamic_multiplier = 4    # 4 seconds per second of video
+    leeway_buffer = 120       # 2 minutes in seconds
+
+    timeout_time = base_processing_time + (video_duration * dynamic_multiplier) + leeway_buffer
+    return timeout_time
 
 def initialize_blob_service(connection_string):
     """Initialize the Blob Service Client."""
@@ -139,11 +144,11 @@ def main(blob: func.InputStream):
         # Process the video using resize_and_overlay_video function
         processed_video_path, video_duration = resize_and_overlay_video(input_file_path, output_file_path)
 
-        # Calculate the expected processing time
+        # Calculate the expected processing timeout dynamically
         if video_duration:
-            expected_time = video_duration * PROCESSING_TIME_MULTIPLIER
+            expected_time = calculate_timeout(video_duration)
         else:
-            expected_time = 240  # Default to 4 minutes if video duration is unavailable
+            expected_time = 300  # Default to 5 minutes if video duration is unavailable
 
         # Check elapsed time
         elapsed_time = time.time() - start_time
