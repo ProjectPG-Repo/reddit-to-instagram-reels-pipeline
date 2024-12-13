@@ -101,6 +101,13 @@ def main(blob: func.InputStream):
         # Get the name of the uploaded blob
         input_blob_name = blob.name
 
+        # Verify blob completeness
+        blob_client = blob_service_client.get_blob_client(container=inbound_container_name, blob=input_blob_name)
+        blob_properties = blob_client.get_blob_properties()
+        if blob_properties.size == 0:
+            logging.error("Blob is empty or not fully uploaded.")
+            return
+
         # Check if the uploaded file is an MP4
         if not input_blob_name.lower().endswith('.mp4'):
             logging.info(f"Skipping non-MP4 file: {input_blob_name}")
@@ -131,13 +138,15 @@ def main(blob: func.InputStream):
         processed_video_path = resize_and_overlay_video(input_file_path, output_file_path)
 
         if processed_video_path and os.path.exists(processed_video_path):
-            # Upload the processed video to the outbound container
-            with open(processed_video_path, 'rb') as output_file:
+            try:
                 outbound_container_client.upload_blob(
                     name=f'processed_{input_blob_name}', 
-                    data=output_file
+                    data=open(processed_video_path, 'rb'),
+                    overwrite=True  # Ensure overwriting of existing blobs
                 )
-            logging.info(f"Successfully processed and uploaded: processed_{input_blob_name}")
+                logging.info(f"Successfully processed and uploaded: processed_{input_blob_name}")
+            except Exception as e:
+                logging.error(f"Error uploading processed video: {e}")
         else:
             logging.error(f"Failed to process video: {input_blob_name}")
 
