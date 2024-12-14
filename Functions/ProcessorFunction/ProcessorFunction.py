@@ -95,7 +95,7 @@ def transcribe_video_to_srt(video_path, speech_key, service_region, output_srt_p
                 split_segments = split_text_by_punctuation(recognized_text, start_time, end_time)
                 subtitles.extend(split_segments)
             elif evt.result.reason == ResultReason.NoMatch:
-                print(f"No speech recognized: {evt.result.no_match_details}")
+                logging.info(f"No speech recognized: {evt.result.no_match_details}")
 
         speech_recognizer.recognized.connect(recognition_cb)
         speech_recognizer.start_continuous_recognition()
@@ -112,12 +112,12 @@ def transcribe_video_to_srt(video_path, speech_key, service_region, output_srt_p
             ]
             with open(output_srt_path, "w", encoding="utf-8") as srt_file:
                 srt_file.writelines(srt_content)
-            print(f"Subtitle file saved to {output_srt_path}")
+            logging.info(f"Subtitle file saved to {output_srt_path}")
         else:
-            print("No subtitles collected.")
+            logging.info("No subtitles collected.")
 
     except Exception as ex:
-        print(f"Transcription error: {ex}")
+        logging.info(f"Transcription error: {ex}")
 
 def initialize_blob_service(connection_string):
     """Initialize the Blob Service Client."""
