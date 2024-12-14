@@ -74,7 +74,7 @@ def transcribe_video_to_srt(video_path, speech_key, service_region, output_srt_p
     logging.info(f"Starting transcription for: {video_path}")
     try:
         audio_path = os.path.join(TEMP_DIR, "audio.wav")
-        video = VideoFileClip(video_path)
+        video = mp.VideoFileClip(video_path)
         video.audio.write_audiofile(audio_path, codec='pcm_s16le')
         logging.info(f"Audio extracted to: {audio_path}")
 
