@@ -337,28 +337,9 @@ def main(blob: func.InputStream):
         # Start transcription
         transcribe_video_to_srt(input_file_path, speech_key, speech_service_region, output_srt_path)
 
-        # Wait for the SRT file to be created
-        max_wait_time = 300  # Maximum wait time in seconds (adjust as needed)
-        poll_interval = 5    # Interval in seconds to check for SRT file
-        elapsed_time = 0
-
-        while elapsed_time < max_wait_time:
-            if os.path.exists(output_srt_path) and os.path.getsize(output_srt_path) > 0:
-                logging.info(f"SRT file successfully created: {output_srt_path}")
-                break
-            else:
-                logging.info(f"Waiting for SRT file... ({elapsed_time}/{max_wait_time} seconds)")
-                time.sleep(poll_interval)
-                elapsed_time += poll_interval
-
-        if not os.path.exists(output_srt_path) or os.path.getsize(output_srt_path) == 0:
-            logging.error(f"SRT file creation failed or timed out: {output_srt_path}")
-            return  # Exit processing or handle error appropriately
-
         # Process video
         logging.info(f"Processing video: {input_blob_name}")
         processed_video_path = resize_and_overlay_video(input_file_path, output_file_path, output_srt_path, font_size, text_color)
-
 
         if processed_video_path and os.path.exists(processed_video_path):
             # Upload the processed video to the outbound container
