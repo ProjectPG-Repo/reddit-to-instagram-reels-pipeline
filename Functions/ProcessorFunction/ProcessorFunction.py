@@ -150,7 +150,7 @@ def download_blob_with_retries(blob, file_path, retries=3, delay=5):
                 logging.error("Failed to download blob after all retries.")
     return False
 
-def resize_and_overlay_video(input_video_path, output_video_path, srt_path):
+def resize_and_overlay_video(input_video_path, output_video_path, srt_path, font_size, text_color="black"):
     def render_subtitle_image(text, video_size, initial_font_size, text_color):
         """Render subtitle text as an image with word wrapping and dynamic font adjustment."""
         max_width = video_size[0] - 60  # Allow some padding
@@ -202,6 +202,9 @@ def resize_and_overlay_video(input_video_path, output_video_path, srt_path):
         with tempfile.NamedTemporaryFile(suffix='.mp4', delete=False, dir=TEMP_DIR) as temp_audio:
             temp_audio_path = temp_audio.name
 
+        # Load the subtitles from the SRT file
+        subtitles = pysrt.open(srt_path)
+
         with mp.VideoFileClip(input_video_path) as video:
 
             logging.info(f"Original video dimensions: {video.size}")
@@ -239,9 +242,33 @@ def resize_and_overlay_video(input_video_path, output_video_path, srt_path):
             y_offset = (new_height - resized_video.size[1]) // 2
             logging.info(f"Video position offsets: x_offset={x_offset}, y_offset={y_offset}")
 
+            subtitle_clips = []
+            for sub in subtitles:
+                start = (sub.start.hours * 3600 + 
+                         sub.start.minutes * 60 + 
+                         sub.start.seconds + 
+                         sub.start.milliseconds / 1000.0)
+                end = (sub.end.hours * 3600 + 
+                       sub.end.minutes * 60 + 
+                       sub.end.seconds + 
+                       sub.end.milliseconds / 1000.0)
+                
+            capitalized_text = sub.text.upper().replace(".", "")
+
+            text_image = render_subtitle_image(capitalized_text, (new_width, 120), font_size, text_color)
+
+            subtitle_y_position = y_offset + resized_video.size[1]
+
+            text_clip = (mp.ImageClip(text_image, ismask=False)
+                             .set_start(start)
+                             .set_end(end)
+                             .set_position(("center", subtitle_y_position)))
+            subtitle_clips.append(text_clip)
+
             final_video = mp.CompositeVideoClip([
                 background,
-                resized_video.set_position((x_offset, y_offset))
+                resized_video.set_position((x_offset, y_offset)),
+                *subtitle_clips
             ])
 
             # Set audio
