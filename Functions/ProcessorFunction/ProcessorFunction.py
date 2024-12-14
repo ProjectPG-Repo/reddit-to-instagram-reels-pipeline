@@ -73,11 +73,11 @@ def transcribe_video_to_srt(video_path, speech_key, service_region, output_srt_p
     subtitles = []  # Ensure subtitles list is defined here
 
     try:
-        with tempfile.NamedTemporaryFile(suffix='.mp4', delete=False, dir=TEMP_DIR) as temp_audio:
+        with tempfile.NamedTemporaryFile(suffix='.wav', delete=False, dir=TEMP_DIR) as temp_audio:
             audio_path = temp_audio.name
         # Extract audio from the video
         video = mp.VideoFileClip(video_path)
-        video.audio.write_audiofile(audio_path)
+        video.audio.write_audiofile(audio_path, codec='pcm_s16le')
 
         # Configure Azure Speech services
         speech_config = SpeechConfig(subscription=speech_key, region=service_region)
