@@ -150,11 +150,60 @@ def download_blob_with_retries(blob, file_path, retries=3, delay=5):
                 logging.error("Failed to download blob after all retries.")
     return False
 
-def resize_and_overlay_video(input_video_path, output_video_path):
+def resize_and_overlay_video(input_video_path, output_video_path, srt_path, font_size, text_color="black"):
+    def render_subtitle_image(text, video_size, initial_font_size, text_color):
+        """Render subtitle text as an image with word wrapping and dynamic font adjustment."""
+        max_width = video_size[0] - 60  # Allow some padding
+        font_size = initial_font_size
+        img_height = 150  # Adjust the image height for larger subtitles
+
+        while True:
+            font = ImageFont.load_default()
+            draw = ImageDraw.Draw(Image.new("RGBA", (1, 1), (255, 255, 255, 0)))  # Dummy image to measure text
+            lines = []
+            current_line = ""
+
+            # Word wrapping logic
+            for word in text.split():
+                test_line = f"{current_line} {word}".strip()
+                width, _ = draw.textsize(test_line, font=font)
+                if width <= max_width:
+                    current_line = test_line
+                else:
+                    lines.append(current_line)
+                    current_line = word
+
+            if current_line:
+                lines.append(current_line)
+
+            wrapped_text = "\n".join(lines)
+            _, total_height = draw.multiline_textsize(wrapped_text, font=font)
+
+            # Adjust font size or exit the loop when it fits
+            if total_height > img_height or font_size < 12:
+                if font_size > 12:
+                    font_size -= 2
+                else:
+                    break
+            else:
+                break
+
+        img = Image.new("RGBA", (video_size[0], img_height), (255, 255, 255, 0))  # Transparent background
+        draw = ImageDraw.Draw(img)
+        text_width, text_height = draw.multiline_textsize(wrapped_text, font=font)
+        position = ((video_size[0] - text_width) // 2, (img_height - text_height) // 2)  # Center the text
+        draw.multiline_text(position, wrapped_text, font=font, fill=text_color)
+
+        return np.array(img)
+    
+    """Resize a video to 9:16 aspect ratio with white background, and overlay subtitles."""
     logging.info(f"Starting video resize and overlay: {input_video_path}")
     try:
         with tempfile.NamedTemporaryFile(suffix='.mp4', delete=False, dir=TEMP_DIR) as temp_audio:
             temp_audio_path = temp_audio.name
+
+        # Load the subtitles from the SRT file
+        subtitles = pysrt.open(srt_path)
 
         with mp.VideoFileClip(input_video_path) as video:
 
@@ -193,9 +242,33 @@ def resize_and_overlay_video(input_video_path, output_video_path):
             y_offset = (new_height - resized_video.size[1]) // 2
             logging.info(f"Video position offsets: x_offset={x_offset}, y_offset={y_offset}")
 
+            subtitle_clips = []
+            for sub in subtitles:
+                start = (sub.start.hours * 3600 + 
+                         sub.start.minutes * 60 + 
+                         sub.start.seconds + 
+                         sub.start.milliseconds / 1000.0)
+                end = (sub.end.hours * 3600 + 
+                       sub.end.minutes * 60 + 
+                       sub.end.seconds + 
+                       sub.end.milliseconds / 1000.0)
+                
+            capitalized_text = sub.text.upper().replace(".", "")
+
+            text_image = render_subtitle_image(capitalized_text, (new_width, 120), font_size, text_color)
+
+            subtitle_y_position = y_offset + resized_video.size[1]
+
+            text_clip = (mp.ImageClip(text_image, ismask=False)
+                             .set_start(start)
+                             .set_end(end)
+                             .set_position(("center", subtitle_y_position)))
+            subtitle_clips.append(text_clip)
+
             final_video = mp.CompositeVideoClip([
                 background,
-                resized_video.set_position((x_offset, y_offset))
+                resized_video.set_position((x_offset, y_offset)),
+                *subtitle_clips
             ])
 
             # Set audio
