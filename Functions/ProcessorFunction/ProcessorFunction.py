@@ -94,7 +94,7 @@ def transcribe_video_to_srt(video_path, speech_key, service_region, output_srt_p
         speech_recognizer.recognized.connect(recognition_cb)
         speech_recognizer.start_continuous_recognition()
 
-        time.sleep(video.duration + 5)  # Ensure all recognition completes
+        time.sleep(video.duration + 2)  # Ensure all recognition completes
         speech_recognizer.stop_continuous_recognition()
 
         if subtitles:
@@ -242,26 +242,25 @@ def resize_and_overlay_video(input_video_path, output_video_path, srt_path, font
 
             subtitle_clips = []
             for sub in subtitles:
-                start = (sub.start.hours * 3600 + 
-                         sub.start.minutes * 60 + 
-                         sub.start.seconds + 
-                         sub.start.milliseconds / 1000.0)
-                end = (sub.end.hours * 3600 + 
-                       sub.end.minutes * 60 + 
-                       sub.end.seconds + 
-                       sub.end.milliseconds / 1000.0)
-                
-            capitalized_text = sub.text.upper().replace(".", "")
+                start = (sub.start.hours * 3600 + sub.start.minutes * 60 + sub.start.seconds + sub.start.milliseconds / 1000.0)
+                end = (sub.end.hours * 3600 + sub.end.minutes * 60 + sub.end.seconds + sub.end.milliseconds / 1000.0)
 
-            text_image = render_subtitle_image(capitalized_text, (new_width, 120), font_size, text_color)
+                capitalized_text = sub.text.upper().replace(".", "")
 
-            subtitle_y_position = y_offset + resized_video.size[1]
+                # Render the subtitle image
+                text_image = render_subtitle_image(capitalized_text, (new_width, 120), font_size, text_color)
 
-            text_clip = (mp.ImageClip(text_image, ismask=False)
-                             .set_start(start)
-                             .set_end(end)
-                             .set_position(("center", subtitle_y_position)))
-            subtitle_clips.append(text_clip)
+                # Create a subtitle clip
+                subtitle_y_position = y_offset + resized_video.size[1]
+                text_clip = (
+                    mp.ImageClip(text_image, ismask=False)
+                    .set_start(start)
+                    .set_end(end)
+                    .set_position(("center", subtitle_y_position))
+                )
+
+                # Append to the subtitle clips list
+                subtitle_clips.append(text_clip)
 
             final_video = mp.CompositeVideoClip([
                 background,
@@ -331,6 +330,8 @@ def main(blob: func.InputStream):
             logging.error("Blob download failed. Aborting processing.")
             return
         
+        logging.info("debug test")
+
         # Create and store SRT file to tmp
         logging.info(f"Starting transcription to create SRT file: {output_srt_path}")
 
