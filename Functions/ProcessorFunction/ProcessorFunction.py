@@ -1,13 +1,29 @@
-import os
+# Standard library imports
 import logging
-import tempfile
+import os
+import re
 import shutil
-import traceback
+import tempfile
 import time
-import azure.functions as func
-from azure.storage.blob import BlobServiceClient
-from moviepy.editor import VideoFileClip, CompositeVideoClip, ColorClip
+import traceback
 import uuid
+from datetime import timedelta
+
+# Third-party libraries
+import moviepy.editor as mp
+import numpy as np
+import pysrt
+from PIL import Image, ImageDraw, ImageFont
+
+# Azure SDK imports
+import azure.functions as func
+from azure.cognitiveservices.speech import (
+    SpeechConfig,
+    AudioConfig,
+    ResultReason,
+    SpeechRecognizer,
+)
+from azure.storage.blob import BlobServiceClient
 
 # Create a unique temporary directory for this invocation
 TEMP_DIR = tempfile.mkdtemp(prefix=f"video_processing_{uuid.uuid4().hex}_")
@@ -21,6 +37,88 @@ outbound_container_name = os.getenv('outboundBlobStorage')
 # Get values to use the Azure Speech Service
 speech_key = os.getenv('AzureSpeechServiceKey')
 speech_service_region = os.getenv('SpeechServiceRegion')
+
+
+# Transcription functions
+def format_timestamp(seconds):
+    td = timedelta(seconds=seconds)
+    total_seconds = int(td.total_seconds())
+    milliseconds = int((td.total_seconds() - total_seconds) * 1000)
+    hours, remainder = divmod(total_seconds, 3600)
+    minutes, seconds = divmod(remainder, 60)
+    return f"{hours:02}:{minutes:02}:{seconds:02},{milliseconds:03}"
+
+def split_text_by_punctuation(text, start_time, end_time):
+    segments = re.split(r'(?<=[.!?])\s+', text)
+    total_duration = end_time - start_time
+    segment_durations = []
+
+    # Calculate duration for each segment proportional to its length
+    total_chars = sum(len(segment) for segment in segments)
+    for segment in segments:
+        proportion = len(segment) / total_chars if total_chars > 0 else 1 / len(segments)
+        segment_durations.append(total_duration * proportion)
+
+    result = []
+    current_start_time = start_time
+    
+    for segment, duration in zip(segments, segment_durations):
+        clean_segment = segment.strip()
+        current_end_time = current_start_time + duration
+        result.append((clean_segment, current_start_time, current_end_time))
+        current_start_time = current_end_time
+    
+    return result
+
+def transcribe_video_to_srt(video_path, speech_key, service_region, output_srt_path):
+    subtitles = []  # Ensure subtitles list is defined here
+
+    try:
+        with tempfile.NamedTemporaryFile(suffix='.mp4', delete=False, dir=TEMP_DIR) as temp_audio:
+            audio_path = temp_audio.name
+        # Extract audio from the video
+        video = mp.VideoFileClip(video_path)
+        video.audio.write_audiofile(audio_path)
+
+        # Configure Azure Speech services
+        speech_config = SpeechConfig(subscription=speech_key, region=service_region)
+        audio_config = AudioConfig(filename=audio_path)
+        speech_recognizer = SpeechRecognizer(speech_config=speech_config, audio_config=audio_config)
+
+        def recognition_cb(evt):
+            if evt.result.reason == ResultReason.RecognizedSpeech:
+                start_time = evt.result.offset / 10_000_000
+                duration = evt.result.duration / 10_000_000
+                end_time = start_time + duration
+                recognized_text = evt.result.text
+                
+                # Refine timing and segmentation
+                split_segments = split_text_by_punctuation(recognized_text, start_time, end_time)
+                subtitles.extend(split_segments)
+            elif evt.result.reason == ResultReason.NoMatch:
+                print(f"No speech recognized: {evt.result.no_match_details}")
+
+        speech_recognizer.recognized.connect(recognition_cb)
+        speech_recognizer.start_continuous_recognition()
+
+        # Explicit wait to ensure all recognition is complete
+        time.sleep(video.duration + 2)
+        speech_recognizer.stop_continuous_recognition()
+
+        # Write subtitles to SRT file
+        if subtitles:
+            srt_content = [
+                f"{i + 1}\n{format_timestamp(start)} --> {format_timestamp(end)}\n{text}\n\n"
+                for i, (text, start, end) in enumerate(subtitles)
+            ]
+            with open(output_srt_path, "w", encoding="utf-8") as srt_file:
+                srt_file.writelines(srt_content)
+            print(f"Subtitle file saved to {output_srt_path}")
+        else:
+            print("No subtitles collected.")
+
+    except Exception as ex:
+        print(f"Transcription error: {ex}")
 
 def initialize_blob_service(connection_string):
     """Initialize the Blob Service Client."""
@@ -58,7 +156,7 @@ def resize_and_overlay_video(input_video_path, output_video_path):
         with tempfile.NamedTemporaryFile(suffix='.mp4', delete=False, dir=TEMP_DIR) as temp_audio:
             temp_audio_path = temp_audio.name
 
-        with VideoFileClip(input_video_path) as video:
+        with mp.VideoFileClip(input_video_path) as video:
 
             logging.info(f"Original video dimensions: {video.size}")
 
@@ -87,7 +185,7 @@ def resize_and_overlay_video(input_video_path, output_video_path):
             logging.info(f"Resized video dimensions: {resized_video.size}")
 
             # Create background
-            background = ColorClip(size=(new_width, new_height), color=(100, 65, 165), duration=video.duration)
+            background = mp.ColorClip(size=(new_width, new_height), color=(100, 65, 165), duration=video.duration)
             logging.info("Background clip created.")
 
             # Calculate position
@@ -95,7 +193,7 @@ def resize_and_overlay_video(input_video_path, output_video_path):
             y_offset = (new_height - resized_video.size[1]) // 2
             logging.info(f"Video position offsets: x_offset={x_offset}, y_offset={y_offset}")
 
-            final_video = CompositeVideoClip([
+            final_video = mp.CompositeVideoClip([
                 background,
                 resized_video.set_position((x_offset, y_offset))
             ])
