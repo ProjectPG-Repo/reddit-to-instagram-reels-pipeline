@@ -71,11 +71,12 @@ def split_text_by_punctuation(text, start_time, end_time):
 
 def transcribe_video_to_srt(video_path, speech_key, service_region, output_srt_path):
     subtitles = []
-
+    logging.info(f"Starting transcription for: {video_path}")
     try:
         audio_path = os.path.join(TEMP_DIR, "audio.wav")
         video = mp.VideoFileClip(video_path)
         video.audio.write_audiofile(audio_path, codec='pcm_s16le')
+        logging.info(f"Audio extracted to: {audio_path}")
 
         speech_config = SpeechConfig(subscription=speech_key, region=service_region)
         audio_config = AudioConfig(filename=audio_path)
@@ -87,6 +88,7 @@ def transcribe_video_to_srt(video_path, speech_key, service_region, output_srt_p
                 duration = evt.result.duration / 10_000_000
                 end_time = start_time + duration
                 subtitles.extend(split_text_by_punctuation(evt.result.text, start_time, end_time))
+                logging.debug(f"Recognized text: {evt.result.text}, start: {start_time}, end: {end_time}")
 
         speech_recognizer.recognized.connect(recognition_cb)
         speech_recognizer.start_continuous_recognition()
@@ -98,12 +100,15 @@ def transcribe_video_to_srt(video_path, speech_key, service_region, output_srt_p
             with open(output_srt_path, "w", encoding="utf-8") as srt_file:
                 for i, (text, start, end) in enumerate(subtitles):
                     srt_file.write(f"{i+1}\n{format_timestamp(start)} --> {format_timestamp(end)}\n{text}\n\n")
-            logging.info(f"SRT file saved to {output_srt_path}")
+            logging.info(f"SRT file successfully saved to: {output_srt_path}")
         else:
             logging.warning("No subtitles generated.")
+            raise FileNotFoundError("Transcription completed but no subtitles were generated.")
 
     except Exception as ex:
         logging.error(f"Transcription failed: {ex}")
+        raise
+
 
 
 def initialize_blob_service(connection_string):
