@@ -48,6 +48,10 @@ def download_blob_with_retries(blob, file_path, retries=3, delay=5):
                 logging.error("Failed to download blob after all retries.")
     return False
 
+def custom_progress_logger(current, total):
+    percent = (current / total) * 100
+    logging.info(f"Video processing progress: {current}/{total} frames ({percent:.2f}%)")
+
 def resize_and_overlay_video(input_video_path, output_video_path):
     logging.info(f"Starting video resize and overlay: {input_video_path}")
     try:
@@ -109,7 +113,8 @@ def resize_and_overlay_video(input_video_path, output_video_path):
                 threads=0,
                 preset="ultrafast",
                 ffmpeg_params=["-pix_fmt", "yuv420p"],
-                temp_audiofile=temp_audio_path  # Use the guaranteed writable temp audio file
+                temp_audiofile=temp_audio_path, 
+                logger=custom_progress_logger
             )
 
         logging.info(f"Video processing complete: {output_video_path}")
@@ -159,7 +164,7 @@ def main(blob: func.InputStream):
             # Upload the processed video to the outbound container
             with open(processed_video_path, 'rb') as output_file:
                 outbound_container_client.upload_blob(
-                    name=f'{input_blob_name}', 
+                    name=f'{os.path.basename(blob.name)}', 
                     data=output_file
                 )
             logging.info(f"Successfully processed and uploaded: processed_{input_blob_name}")
