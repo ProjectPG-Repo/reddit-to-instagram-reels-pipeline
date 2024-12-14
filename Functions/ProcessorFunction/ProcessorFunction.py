@@ -18,6 +18,10 @@ os.environ["TMPDIR"] = TEMP_DIR
 storage_connection_string = os.getenv('AzureWebJobsStorage')
 outbound_container_name = os.getenv('outboundBlobStorage')
 
+# Get values to use the Azure Speech Service
+speech_key = os.getenv('AzureSpeechServiceKey')
+speech_service_region = os.getenv('SpeechServiceRegion')
+
 def initialize_blob_service(connection_string):
     """Initialize the Blob Service Client."""
     if not connection_string:
@@ -122,6 +126,9 @@ def resize_and_overlay_video(input_video_path, output_video_path):
 def main(blob: func.InputStream):
     # Generate a unique temporary directory for this execution
     temp_dir = tempfile.mkdtemp(prefix=f"video_processing_{uuid.uuid4().hex}_")
+
+    logging.info(f"{speech_key}")
+    logging.info(f"{speech_service_region}")
 
     try:
         # Initialize Blob Service Client
