@@ -38,9 +38,6 @@ outbound_container_name = os.getenv('outboundBlobStorage')
 speech_key = os.getenv('AzureSpeechServiceKey')
 speech_service_region = os.getenv('SpeechServiceRegion')
 
-font_size = 48
-text_color = (255, 235, 59)
-
 # Transcription functions
 def format_timestamp(seconds):
     td = timedelta(seconds=seconds)
@@ -297,6 +294,11 @@ def resize_and_overlay_video(input_video_path, output_video_path, srt_path, font
         return None
 
 def main(blob: func.InputStream):
+
+    font_size = 48
+    text_color = (255, 235, 59)
+
+
     # Generate a unique temporary directory for this execution
     temp_dir = tempfile.mkdtemp(prefix=f"video_processing_{uuid.uuid4().hex}_")
 
@@ -328,7 +330,6 @@ def main(blob: func.InputStream):
             logging.error("Blob download failed. Aborting processing.")
             return
         
-
         # Create and store SRT file to tmp
         output_srt_path = os.path.join(temp_dir, f"subtitles-{input_blob_name}.srt")
         logging.info(f"Writing srt file {output_srt_path} to tmp")
