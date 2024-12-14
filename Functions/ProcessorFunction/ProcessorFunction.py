@@ -48,9 +48,15 @@ def download_blob_with_retries(blob, file_path, retries=3, delay=5):
                 logging.error("Failed to download blob after all retries.")
     return False
 
-def custom_progress_logger(current, total):
-    percent = (current / total) * 100
-    logging.info(f"Video processing progress: {current}/{total} frames ({percent:.2f}%)")
+def custom_progress_logger(data):
+    if "total_frames" in data and "current_frame" in data:
+        current = data["current_frame"]
+        total = data["total_frames"]
+        percent = (current / total) * 100
+        logging.info(f"Video processing progress: {current}/{total} frames ({percent:.2f}%)")
+    elif "message" in data:
+        logging.info(data["message"])  # Log any general message updates
+
 
 def resize_and_overlay_video(input_video_path, output_video_path):
     logging.info(f"Starting video resize and overlay: {input_video_path}")
