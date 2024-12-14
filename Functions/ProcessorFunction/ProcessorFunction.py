@@ -109,7 +109,7 @@ def resize_and_overlay_video(input_video_path, output_video_path):
                 threads=0,
                 preset="ultrafast",
                 ffmpeg_params=["-pix_fmt", "yuv420p"],
-                temp_audiofile=temp_audio_path
+                temp_audiofile=temp_audio_path  # Use the guaranteed writable temp audio file
             )
 
         logging.info(f"Video processing complete: {output_video_path}")
@@ -122,7 +122,7 @@ def resize_and_overlay_video(input_video_path, output_video_path):
 def main(blob: func.InputStream):
     # Generate a unique temporary directory for this execution
     temp_dir = tempfile.mkdtemp(prefix=f"video_processing_{uuid.uuid4().hex}_")
-    
+
     try:
         # Initialize Blob Service Client
         blob_service_client = initialize_blob_service(storage_connection_string)
