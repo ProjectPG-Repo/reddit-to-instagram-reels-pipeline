@@ -25,10 +25,6 @@ from azure.cognitiveservices.speech import (
 )
 from azure.storage.blob import BlobServiceClient
 
-# Create a unique temporary directory for this invocation
-TEMP_DIR = tempfile.mkdtemp(prefix=f"video_processing_{uuid.uuid4().hex}_")
-os.environ["IMAGEIO_TEMP"] = TEMP_DIR
-os.environ["TMPDIR"] = TEMP_DIR
 
 # Retrieve connection strings and container names
 storage_connection_string = os.getenv('AzureWebJobsStorage')
@@ -38,7 +34,6 @@ outbound_container_name = os.getenv('outboundBlobStorage')
 speech_key = os.getenv('AzureSpeechServiceKey')
 speech_service_region = os.getenv('SpeechServiceRegion')
 
-# Transcription functions
 def format_timestamp(seconds):
     td = timedelta(seconds=seconds)
     total_seconds = int(td.total_seconds())
@@ -68,43 +63,6 @@ def split_text_by_punctuation(text, start_time, end_time):
         current_start_time = current_end_time
     
     return result
-
-def transcribe_video_to_srt(video_path, speech_key, service_region, output_srt_path):
-    subtitles = []
-
-    try:
-        audio_path = os.path.join(TEMP_DIR, "audio.wav")
-        video = mp.VideoFileClip(video_path)
-        video.audio.write_audiofile(audio_path, codec='pcm_s16le')
-
-        speech_config = SpeechConfig(subscription=speech_key, region=service_region)
-        audio_config = AudioConfig(filename=audio_path)
-        speech_recognizer = SpeechRecognizer(speech_config=speech_config, audio_config=audio_config)
-
-        def recognition_cb(evt):
-            if evt.result.reason == ResultReason.RecognizedSpeech:
-                start_time = evt.result.offset / 10_000_000
-                duration = evt.result.duration / 10_000_000
-                end_time = start_time + duration
-                subtitles.extend(split_text_by_punctuation(evt.result.text, start_time, end_time))
-
-        speech_recognizer.recognized.connect(recognition_cb)
-        speech_recognizer.start_continuous_recognition()
-
-        time.sleep(video.duration + 5)  # Ensure all recognition completes
-        speech_recognizer.stop_continuous_recognition()
-
-        if subtitles:
-            with open(output_srt_path, "w", encoding="utf-8") as srt_file:
-                for i, (text, start, end) in enumerate(subtitles):
-                    srt_file.write(f"{i+1}\n{format_timestamp(start)} --> {format_timestamp(end)}\n{text}\n\n")
-            logging.info(f"SRT file saved to {output_srt_path}")
-        else:
-            logging.warning("No subtitles generated.")
-
-    except Exception as ex:
-        logging.error(f"Transcription failed: {ex}")
-
 
 def initialize_blob_service(connection_string):
     """Initialize the Blob Service Client."""
@@ -136,10 +94,72 @@ def download_blob_with_retries(blob, file_path, retries=3, delay=5):
                 logging.error("Failed to download blob after all retries.")
     return False
 
+def transcribe_video_to_srt(video_path, speech_key, service_region, output_srt_path):
+    subtitles = []  # Ensure subtitles list is defined here
+
+    try:
+        # Ensure the directory for the SRT file exists
+        os.makedirs(os.path.dirname(output_srt_path), exist_ok=True)
+        
+        with tempfile.NamedTemporaryFile(suffix='.wav', delete=False, dir=os.path.dirname(output_srt_path)) as temp_audio:
+            audio_path = temp_audio.name
+        
+        # Extract audio from the video
+        video = mp.VideoFileClip(video_path)
+        video.audio.write_audiofile(audio_path, codec='pcm_s16le')
+
+        # Configure Azure Speech services
+        speech_config = SpeechConfig(subscription=speech_key, region=service_region)
+        audio_config = AudioConfig(filename=audio_path)
+        speech_recognizer = SpeechRecognizer(speech_config=speech_config, audio_config=audio_config)
+
+        def recognition_cb(evt):
+            if evt.result.reason == ResultReason.RecognizedSpeech:
+                start_time = evt.result.offset / 10_000_000
+                duration = evt.result.duration / 10_000_000
+                end_time = start_time + duration
+                recognized_text = evt.result.text
+                
+                # Refine timing and segmentation
+                split_segments = split_text_by_punctuation(recognized_text, start_time, end_time)
+                subtitles.extend(split_segments)
+            elif evt.result.reason == ResultReason.NoMatch:
+                logging.info(f"No speech recognized: {evt.result.no_match_details}")
+
+        speech_recognizer.recognized.connect(recognition_cb)
+        speech_recognizer.start_continuous_recognition()
+
+        # Explicit wait to ensure all recognition is complete
+        time.sleep(video.duration + 2)
+        speech_recognizer.stop_continuous_recognition()
+
+        # Write subtitles to SRT file
+        if subtitles:
+            srt_content = [
+                f"{i + 1}\n{format_timestamp(start)} --> {format_timestamp(end)}\n{text}\n\n"
+                for i, (text, start, end) in enumerate(subtitles)
+            ]
+            with open(output_srt_path, "w", encoding="utf-8") as srt_file:
+                srt_file.writelines(srt_content)
+            logging.info(f"Subtitle file saved to {output_srt_path}")
+            
+            # Verify the file exists and is not empty
+            if os.path.exists(output_srt_path) and os.path.getsize(output_srt_path) > 0:
+                logging.info(f"SRT file created successfully: {output_srt_path}")
+                return True
+            else:
+                logging.error(f"SRT file is empty or not created: {output_srt_path}")
+                return False
+        else:
+            logging.info("No subtitles collected.")
+            return False
+
+    except Exception as ex:
+        logging.error(f"Transcription error: {ex}")
+        logging.error(traceback.format_exc())
+        return False
+
 def resize_and_overlay_video(input_video_path, output_video_path, srt_path, font_size, text_color):
-    if not os.path.exists(srt_path):
-        logging.error(f"Subtitle file not found: {srt_path}")
-        return None
     def render_subtitle_image(text, video_size, initial_font_size, text_color):
         """Render subtitle text as an image with word wrapping and dynamic font adjustment."""
         max_width = video_size[0] - 60  # Allow some padding
@@ -188,14 +208,13 @@ def resize_and_overlay_video(input_video_path, output_video_path, srt_path, font
     """Resize a video to 9:16 aspect ratio with white background, and overlay subtitles."""
     logging.info(f"Starting video resize and overlay: {input_video_path}")
     try:
-        with tempfile.NamedTemporaryFile(suffix='.mp4', delete=False, dir=TEMP_DIR) as temp_audio:
+        with tempfile.NamedTemporaryFile(suffix='.mp4', delete=False, dir=os.path.dirname(output_video_path)) as temp_audio:
             temp_audio_path = temp_audio.name
 
         # Load the subtitles from the SRT file
         subtitles = pysrt.open(srt_path)
 
         with mp.VideoFileClip(input_video_path) as video:
-
             logging.info(f"Original video dimensions: {video.size}")
 
             # Calculate new dimensions for 9:16 aspect ratio
@@ -242,17 +261,17 @@ def resize_and_overlay_video(input_video_path, output_video_path, srt_path, font
                        sub.end.seconds + 
                        sub.end.milliseconds / 1000.0)
                 
-            capitalized_text = sub.text.upper().replace(".", "")
+                capitalized_text = sub.text.upper().replace(".", "")
 
-            text_image = render_subtitle_image(capitalized_text, (new_width, 120), font_size, text_color)
+                text_image = render_subtitle_image(capitalized_text, (new_width, 120), font_size, text_color)
 
-            subtitle_y_position = y_offset + resized_video.size[1]
+                subtitle_y_position = y_offset + resized_video.size[1]
 
-            text_clip = (mp.ImageClip(text_image, ismask=False)
-                             .set_start(start)
-                             .set_end(end)
-                             .set_position(("center", subtitle_y_position)))
-            subtitle_clips.append(text_clip)
+                text_clip = (mp.ImageClip(text_image, ismask=False)
+                                 .set_start(start)
+                                 .set_end(end)
+                                 .set_position(("center", subtitle_y_position)))
+                subtitle_clips.append(text_clip)
 
             final_video = mp.CompositeVideoClip([
                 background,
@@ -284,13 +303,17 @@ def resize_and_overlay_video(input_video_path, output_video_path, srt_path, font
         return None
 
 def main(blob: func.InputStream):
-
     font_size = 48
     text_color = (255, 235, 59)
 
-
     # Generate a unique temporary directory for this execution
     temp_dir = tempfile.mkdtemp(prefix=f"video_processing_{uuid.uuid4().hex}_")
+    
+    # Create subdirectories to ensure consistent paths
+    inbound_dir = os.path.join(temp_dir, 'inbound')
+    subtitles_dir = os.path.join(temp_dir, 'subtitles')
+    os.makedirs(inbound_dir, exist_ok=True)
+    os.makedirs(subtitles_dir, exist_ok=True)
 
     try:
         # Initialize Blob Service Client
@@ -307,40 +330,46 @@ def main(blob: func.InputStream):
             logging.info(f"Skipping non-MP4 file: {input_blob_name}")
             return
 
-        # Define paths for input and output files
-        input_file_path = os.path.join(temp_dir, input_blob_name)
+        # Define paths for input and output files using the new subdirectories
+        input_file_path = os.path.join(inbound_dir, input_blob_name)
         output_file_path = os.path.join(temp_dir, f'processed_{input_blob_name}')
-
-        # Ensure the directories exist
-        os.makedirs(os.path.dirname(input_file_path), exist_ok=True)
-        os.makedirs(os.path.dirname(output_file_path), exist_ok=True)
+        
+        # Create SRT file path in the subtitles directory
+        output_srt_path = os.path.join(subtitles_dir, f"subtitles_{os.path.splitext(input_blob_name)[0]}.srt")
 
         # Download blob with retries
         if not download_blob_with_retries(blob, input_file_path):
             logging.error("Blob download failed. Aborting processing.")
             return
         
-        # Create and store SRT file to tmp
-        output_srt_path = os.path.join(temp_dir, f"subtitles-{os.path.splitext(input_blob_name)[0]}.srt")
-        logging.info(f"Starting transcription to create SRT file: {output_srt_path}")
+        # Log all relevant paths for debugging
+        logging.info(f"Temp Directory: {temp_dir}")
+        logging.info(f"Input File Path: {input_file_path}")
+        logging.info(f"Output File Path: {output_file_path}")
+        logging.info(f"SRT Output Path: {output_srt_path}")
 
         # Start transcription
-        transcribe_video_to_srt(input_file_path, speech_key, speech_service_region, output_srt_path)
+        logging.info(f"Starting transcription to create SRT file: {output_srt_path}")
+        transcription_success = transcribe_video_to_srt(input_file_path, speech_key, speech_service_region, output_srt_path)
 
-        # Process video
-        logging.info(f"Processing video: {input_blob_name}")
-        processed_video_path = resize_and_overlay_video(input_file_path, output_file_path, output_srt_path, font_size, text_color)
+        # Only proceed if transcription was successful
+        if transcription_success and os.path.exists(output_srt_path):
+            # Process video
+            logging.info(f"Processing video: {input_blob_name}")
+            processed_video_path = resize_and_overlay_video(input_file_path, output_file_path, output_srt_path, font_size, text_color)
 
-        if processed_video_path and os.path.exists(processed_video_path):
-            # Upload the processed video to the outbound container
-            with open(processed_video_path, 'rb') as output_file:
-                outbound_container_client.upload_blob(
-                    name=f'{os.path.basename(blob.name)}', 
-                    data=output_file
-                )
-            logging.info(f"Successfully processed and uploaded: processed_{input_blob_name}")
+            if processed_video_path and os.path.exists(processed_video_path):
+                # Upload the processed video to the outbound container
+                with open(processed_video_path, 'rb') as output_file:
+                    outbound_container_client.upload_blob(
+                        name=f'processed_{input_blob_name}', 
+                        data=output_file
+                    )
+                logging.info(f"Successfully processed and uploaded: processed_{input_blob_name}")
+            else:
+                logging.error(f"Failed to process video: {input_blob_name}")
         else:
-            logging.error(f"Failed to process video: {input_blob_name}")
+            logging.error(f"Transcription failed for: {input_blob_name}")
 
     except Exception as e:
         logging.error(f"Error during processing: {e}")
