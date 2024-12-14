@@ -36,8 +36,8 @@ jobs:
           --template-file Bicep/main.bicep \
           --parameters @Bicep/parameters-DEV.json \
           --parameters keyReferences="[
-                {\"name\": \"SpeechServiceRegion\", \"value\": \"${{ secrets.SPEECH_SERVICE_REGION }}\"},
-                {\"name\": \"AzureSpeechServiceKey\", \"value\": \"${{ secrets.AZURE_SPEECH_KEY_DEV }}\"
+                  {\"name\": \"SpeechServiceRegion\", \"value\": \"${{ secrets.SPEECH_SERVICE_REGION }}\"},
+                  {\"name\": \"AzureSpeechServiceKey\", \"value\": \"${{ secrets.AZURE_SPEECH_KEY_DEV }}\"}
                 ]"
 
     - name: Install Azure Functions Core Tools
