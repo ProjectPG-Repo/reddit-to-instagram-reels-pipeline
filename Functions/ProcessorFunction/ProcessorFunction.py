@@ -256,6 +256,7 @@ def main(blob: func.InputStream):
 
         # Create and store SRT file to tmp
         output_srt_path = os.path.join(temp_dir, f"subtitles-{input_blob_name}.srt")
+        logging.info(f"Writing srt file {output_srt_path} to tmp")
         transcribe_video_to_srt(input_file_path, speech_key, speech_service_region, output_srt_path)
 
         # Process video
