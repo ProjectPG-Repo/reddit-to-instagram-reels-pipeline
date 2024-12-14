@@ -87,8 +87,9 @@ def transcribe_video_to_srt(video_path, speech_key, service_region, output_srt_p
                 start_time = evt.result.offset / 10_000_000
                 duration = evt.result.duration / 10_000_000
                 end_time = start_time + duration
-                subtitles.extend(split_text_by_punctuation(evt.result.text, start_time, end_time))
-                logging.debug(f"Recognized text: {evt.result.text}, start: {start_time}, end: {end_time}")
+                new_segments = split_text_by_punctuation(evt.result.text, start_time, end_time)
+                subtitles.extend(new_segments)  # Ensure subtitles are added, not overwritten
+                logging.debug(f"Recognized: {evt.result.text}, Segments: {new_segments}")
 
         speech_recognizer.recognized.connect(recognition_cb)
         speech_recognizer.start_continuous_recognition()
@@ -101,6 +102,11 @@ def transcribe_video_to_srt(video_path, speech_key, service_region, output_srt_p
                 for i, (text, start, end) in enumerate(subtitles):
                     srt_file.write(f"{i+1}\n{format_timestamp(start)} --> {format_timestamp(end)}\n{text}\n\n")
             logging.info(f"SRT file successfully saved to: {output_srt_path}")
+
+            # Debugging: Log the SRT content to the console
+            with open(output_srt_path, "r", encoding="utf-8") as srt_file:
+                srt_content = srt_file.read()
+                logging.debug(f"SRT file content:\n{srt_content}")
         else:
             logging.warning("No subtitles generated.")
             raise FileNotFoundError("Transcription completed but no subtitles were generated.")
@@ -108,9 +114,6 @@ def transcribe_video_to_srt(video_path, speech_key, service_region, output_srt_p
     except Exception as ex:
         logging.error(f"Transcription failed: {ex}")
         raise
-
-
-
 
 def initialize_blob_service(connection_string):
     """Initialize the Blob Service Client."""
