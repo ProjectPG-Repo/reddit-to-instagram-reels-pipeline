@@ -242,7 +242,6 @@ def resize_and_overlay_video(input_video_path, output_video_path, srt_path, font
 
             subtitle_clips = []
             for sub in subtitles:
-                logging.info(f"Subtitle: start={sub.start}, end={sub.end}, text='{sub.text}'")
                 start = (sub.start.hours * 3600 + 
                          sub.start.minutes * 60 + 
                          sub.start.seconds + 
@@ -337,6 +336,11 @@ def main(blob: func.InputStream):
 
         # Start transcription
         transcribe_video_to_srt(input_file_path, speech_key, speech_service_region, output_srt_path)
+
+        subtitles = pysrt.open(output_srt_path)
+
+        for sub in subtitles:
+            logging.info(f"Subtitle: start={sub.start}, end={sub.end}, text='{sub.text}'")
 
         # Process video
         logging.info(f"Processing video: {input_blob_name}")
