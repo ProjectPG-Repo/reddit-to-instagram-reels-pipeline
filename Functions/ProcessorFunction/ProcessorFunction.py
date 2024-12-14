@@ -71,12 +71,11 @@ def split_text_by_punctuation(text, start_time, end_time):
     return result
 
 def transcribe_video_to_srt(video_path, speech_key, service_region, output_srt_path):
-    with tempfile.NamedTemporaryFile(suffix='.mp4', delete=False, dir=TEMP_DIR) as temp_audio:
-            audio_path = temp_audio.name
-            
-    audio_path = "temp_audio.wav"
     subtitles = []  # Ensure subtitles list is defined here
+
     try:
+        with tempfile.NamedTemporaryFile(suffix='.mp4', delete=False, dir=TEMP_DIR) as temp_audio:
+            audio_path = temp_audio.name
         # Extract audio from the video
         video = mp.VideoFileClip(video_path)
         video.audio.write_audiofile(audio_path)
