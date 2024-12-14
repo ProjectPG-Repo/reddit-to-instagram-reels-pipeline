@@ -38,6 +38,8 @@ outbound_container_name = os.getenv('outboundBlobStorage')
 speech_key = os.getenv('AzureSpeechServiceKey')
 speech_service_region = os.getenv('SpeechServiceRegion')
 
+font_size = 48
+text_color = (255, 235, 59)
 
 # Transcription functions
 def format_timestamp(seconds):
@@ -150,7 +152,7 @@ def download_blob_with_retries(blob, file_path, retries=3, delay=5):
                 logging.error("Failed to download blob after all retries.")
     return False
 
-def resize_and_overlay_video(input_video_path, output_video_path, srt_path, font_size, text_color="black"):
+def resize_and_overlay_video(input_video_path, output_video_path, srt_path, font_size, text_color):
     def render_subtitle_image(text, video_size, initial_font_size, text_color):
         """Render subtitle text as an image with word wrapping and dynamic font adjustment."""
         max_width = video_size[0] - 60  # Allow some padding
@@ -334,7 +336,7 @@ def main(blob: func.InputStream):
 
         # Process video
         logging.info(f"Processing video: {input_blob_name}")
-        processed_video_path = resize_and_overlay_video(input_file_path, output_file_path)
+        processed_video_path = resize_and_overlay_video(input_file_path, output_file_path, output_srt_path, font_size, text_color)
 
         if processed_video_path and os.path.exists(processed_video_path):
             # Upload the processed video to the outbound container
