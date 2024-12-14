@@ -8,6 +8,8 @@ import azure.functions as func
 from azure.storage.blob import BlobServiceClient
 from moviepy.editor import VideoFileClip, CompositeVideoClip, ColorClip
 import uuid
+from datetime import timedelta
+import re
 
 # Create a unique temporary directory for this invocation
 TEMP_DIR = tempfile.mkdtemp(prefix=f"video_processing_{uuid.uuid4().hex}_")
@@ -21,6 +23,38 @@ outbound_container_name = os.getenv('outboundBlobStorage')
 # Get values to use the Azure Speech Service
 speech_key = os.getenv('AzureSpeechServiceKey')
 speech_service_region = os.getenv('SpeechServiceRegion')
+
+
+# Transcription functions
+def format_timestamp(seconds):
+    td = timedelta(seconds=seconds)
+    total_seconds = int(td.total_seconds())
+    milliseconds = int((td.total_seconds() - total_seconds) * 1000)
+    hours, remainder = divmod(total_seconds, 3600)
+    minutes, seconds = divmod(remainder, 60)
+    return f"{hours:02}:{minutes:02}:{seconds:02},{milliseconds:03}"
+
+def split_text_by_punctuation(text, start_time, end_time):
+    segments = re.split(r'(?<=[.!?])\s+', text)
+    total_duration = end_time - start_time
+    segment_durations = []
+
+    # Calculate duration for each segment proportional to its length
+    total_chars = sum(len(segment) for segment in segments)
+    for segment in segments:
+        proportion = len(segment) / total_chars if total_chars > 0 else 1 / len(segments)
+        segment_durations.append(total_duration * proportion)
+
+    result = []
+    current_start_time = start_time
+    
+    for segment, duration in zip(segments, segment_durations):
+        clean_segment = segment.strip()
+        current_end_time = current_start_time + duration
+        result.append((clean_segment, current_start_time, current_end_time))
+        current_start_time = current_end_time
+    
+    return result
 
 def initialize_blob_service(connection_string):
     """Initialize the Blob Service Client."""
