@@ -252,6 +252,11 @@ def main(blob: func.InputStream):
         if not download_blob_with_retries(blob, input_file_path):
             logging.error("Blob download failed. Aborting processing.")
             return
+        
+
+        # Create and store SRT file to tmp
+        output_srt_path = os.path.join(temp_dir, f"subtitles-{input_blob_name}.srt")
+        transcribe_video_to_srt(input_file_path, speech_key, speech_service_region, output_srt_path)
 
         # Process video
         logging.info(f"Processing video: {input_blob_name}")
