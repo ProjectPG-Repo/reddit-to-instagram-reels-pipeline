@@ -73,11 +73,6 @@ def transcribe_video_to_srt(video_path, speech_key, service_region, output_srt_p
     subtitles = []
     logging.info(f"Starting transcription for: {video_path}")
     try:
-        # Ensure the directory for the SRT file exists
-        srt_dir = os.path.dirname(output_srt_path)
-        os.makedirs(srt_dir, exist_ok=True)  # Create the directory if it doesn't exist
-        logging.info(f"Ensured directory exists: {srt_dir}")
-
         audio_path = os.path.join(TEMP_DIR, "audio.wav")
         video = mp.VideoFileClip(video_path)
         video.audio.write_audiofile(audio_path, codec='pcm_s16le')
@@ -318,13 +313,15 @@ def main(blob: func.InputStream):
             logging.info(f"Skipping non-MP4 file: {input_blob_name}")
             return
 
-        # Define paths for input and output files
+        # Define paths for input and output files + srt file
         input_file_path = os.path.join(temp_dir, input_blob_name)
         output_file_path = os.path.join(temp_dir, f'processed_{input_blob_name}')
+        output_srt_path = os.path.join(temp_dir, f"subtitles_{os.path.splitext(input_blob_name)[0]}.srt")
 
         # Ensure the directories exist
         os.makedirs(os.path.dirname(input_file_path), exist_ok=True)
         os.makedirs(os.path.dirname(output_file_path), exist_ok=True)
+        os.makedirs(os.path.dirname(output_srt_path), exist_ok=True)
 
         # Download blob with retries
         if not download_blob_with_retries(blob, input_file_path):
@@ -332,7 +329,6 @@ def main(blob: func.InputStream):
             return
         
         # Create and store SRT file to tmp
-        output_srt_path = os.path.join(temp_dir, f"subtitles-{os.path.splitext(input_blob_name)[0]}.srt")
         logging.info(f"Starting transcription to create SRT file: {output_srt_path}")
 
         # Start transcription
