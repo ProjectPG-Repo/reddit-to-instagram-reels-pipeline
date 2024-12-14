@@ -251,17 +251,17 @@ def resize_and_overlay_video(input_video_path, output_video_path, srt_path, font
                        sub.end.seconds + 
                        sub.end.milliseconds / 1000.0)
                 
-            capitalized_text = sub.text.upper().replace(".", "")
+                capitalized_text = sub.text.upper().replace(".", "")
 
-            text_image = render_subtitle_image(capitalized_text, (new_width, 120), font_size, text_color)
+                text_image = render_subtitle_image(capitalized_text, (new_width, 120), font_size, text_color)
 
-            subtitle_y_position = y_offset + resized_video.size[1]
+                subtitle_y_position = y_offset + resized_video.size[1]
 
-            text_clip = (mp.ImageClip(text_image, ismask=False)
-                             .set_start(start)
-                             .set_end(end)
-                             .set_position(("center", subtitle_y_position)))
-            subtitle_clips.append(text_clip)
+                text_clip = (mp.ImageClip(text_image, ismask=False)
+                                .set_start(start)
+                                .set_end(end)
+                                .set_position(("center", subtitle_y_position)))
+                subtitle_clips.append(text_clip)
 
             final_video = mp.CompositeVideoClip([
                 background,
@@ -336,11 +336,6 @@ def main(blob: func.InputStream):
 
         # Start transcription
         transcribe_video_to_srt(input_file_path, speech_key, speech_service_region, output_srt_path)
-
-        subtitles = pysrt.open(output_srt_path)
-
-        for sub in subtitles:
-            logging.info(f"Subtitle: start={sub.start}, end={sub.end}, text='{sub.text}'")
 
         # Process video
         logging.info(f"Processing video: {input_blob_name}")
