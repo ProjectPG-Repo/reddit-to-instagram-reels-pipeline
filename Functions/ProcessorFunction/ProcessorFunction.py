@@ -70,16 +70,13 @@ def split_text_by_punctuation(text, start_time, end_time):
     return result
 
 def transcribe_video_to_srt(video_path, speech_key, service_region, output_srt_path):
-    subtitles = []  # Ensure subtitles list is defined here
+    subtitles = []
 
     try:
-        with tempfile.NamedTemporaryFile(suffix='.wav', delete=False, dir=TEMP_DIR) as temp_audio:
-            audio_path = temp_audio.name
-        # Extract audio from the video
+        audio_path = os.path.join(TEMP_DIR, "audio.wav")
         video = mp.VideoFileClip(video_path)
         video.audio.write_audiofile(audio_path, codec='pcm_s16le')
 
-        # Configure Azure Speech services
         speech_config = SpeechConfig(subscription=speech_key, region=service_region)
         audio_config = AudioConfig(filename=audio_path)
         speech_recognizer = SpeechRecognizer(speech_config=speech_config, audio_config=audio_config)
@@ -89,35 +86,25 @@ def transcribe_video_to_srt(video_path, speech_key, service_region, output_srt_p
                 start_time = evt.result.offset / 10_000_000
                 duration = evt.result.duration / 10_000_000
                 end_time = start_time + duration
-                recognized_text = evt.result.text
-                
-                # Refine timing and segmentation
-                split_segments = split_text_by_punctuation(recognized_text, start_time, end_time)
-                subtitles.extend(split_segments)
-            elif evt.result.reason == ResultReason.NoMatch:
-                logging.info(f"No speech recognized: {evt.result.no_match_details}")
+                subtitles.extend(split_text_by_punctuation(evt.result.text, start_time, end_time))
 
         speech_recognizer.recognized.connect(recognition_cb)
         speech_recognizer.start_continuous_recognition()
 
-        # Explicit wait to ensure all recognition is complete
-        time.sleep(video.duration + 2)
+        time.sleep(video.duration + 5)  # Ensure all recognition completes
         speech_recognizer.stop_continuous_recognition()
 
-        # Write subtitles to SRT file
         if subtitles:
-            srt_content = [
-                f"{i + 1}\n{format_timestamp(start)} --> {format_timestamp(end)}\n{text}\n\n"
-                for i, (text, start, end) in enumerate(subtitles)
-            ]
             with open(output_srt_path, "w", encoding="utf-8") as srt_file:
-                srt_file.writelines(srt_content)
-            logging.info(f"Subtitle file saved to {output_srt_path}")
+                for i, (text, start, end) in enumerate(subtitles):
+                    srt_file.write(f"{i+1}\n{format_timestamp(start)} --> {format_timestamp(end)}\n{text}\n\n")
+            logging.info(f"SRT file saved to {output_srt_path}")
         else:
-            logging.info("No subtitles collected.")
+            logging.warning("No subtitles generated.")
 
     except Exception as ex:
-        logging.info(f"Transcription error: {ex}")
+        logging.error(f"Transcription failed: {ex}")
+
 
 def initialize_blob_service(connection_string):
     """Initialize the Blob Service Client."""
@@ -150,6 +137,9 @@ def download_blob_with_retries(blob, file_path, retries=3, delay=5):
     return False
 
 def resize_and_overlay_video(input_video_path, output_video_path, srt_path, font_size, text_color):
+    if not os.path.exists(srt_path):
+        logging.error(f"Subtitle file not found: {srt_path}")
+        return None
     def render_subtitle_image(text, video_size, initial_font_size, text_color):
         """Render subtitle text as an image with word wrapping and dynamic font adjustment."""
         max_width = video_size[0] - 60  # Allow some padding
