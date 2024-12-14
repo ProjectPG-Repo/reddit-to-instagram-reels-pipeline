@@ -94,7 +94,7 @@ def transcribe_video_to_srt(video_path, speech_key, service_region, output_srt_p
         speech_recognizer.recognized.connect(recognition_cb)
         speech_recognizer.start_continuous_recognition()
 
-        time.sleep(video.duration + 5)  # Ensure all recognition completes
+        time.sleep(video.duration + 2)  # Ensure all recognition completes
         speech_recognizer.stop_continuous_recognition()
 
         if subtitles:
@@ -242,6 +242,7 @@ def resize_and_overlay_video(input_video_path, output_video_path, srt_path, font
 
             subtitle_clips = []
             for sub in subtitles:
+                logging.info(f"Subtitle: start={sub.start}, end={sub.end}, text='{sub.text}'")
                 start = (sub.start.hours * 3600 + 
                          sub.start.minutes * 60 + 
                          sub.start.seconds + 
