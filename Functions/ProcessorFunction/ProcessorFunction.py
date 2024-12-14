@@ -159,7 +159,7 @@ def main(blob: func.InputStream):
             # Upload the processed video to the outbound container
             with open(processed_video_path, 'rb') as output_file:
                 outbound_container_client.upload_blob(
-                    name=f'processed_{input_blob_name}', 
+                    name=f'{input_blob_name}', 
                     data=output_file
                 )
             logging.info(f"Successfully processed and uploaded: processed_{input_blob_name}")
