@@ -295,6 +295,7 @@ def resize_and_overlay_video(input_video_path, output_video_path, srt_path, font
 
 def main(blob: func.InputStream):
 
+    font_blob_name = 'Roobert-Bold.otf'
     font_size = 48
     text_color = (255, 235, 59)
 
