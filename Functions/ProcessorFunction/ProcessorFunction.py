@@ -177,7 +177,7 @@ def resize_and_overlay_video(input_video_path, output_video_path, srt_path, font
         img_height = 150  # Adjust the image height for larger subtitles
 
         while True:
-            font = ImageFont.load_default()
+            font = ImageFont.truetype(font_path, font_size)
             draw = ImageDraw.Draw(Image.new("RGBA", (1, 1), (255, 255, 255, 0)))  # Dummy image to measure text
             lines = []
             current_line = ""
@@ -220,6 +220,9 @@ def resize_and_overlay_video(input_video_path, output_video_path, srt_path, font
     try:
         with tempfile.NamedTemporaryFile(suffix='.mp4', delete=False, dir=TEMP_DIR) as temp_audio:
             temp_audio_path = temp_audio.name
+
+        # Load the custom font
+        font = ImageFont.truetype(font_path, font_size)
 
         # Load the subtitles from the SRT file
         subtitles = pysrt.open(srt_path)
