@@ -222,7 +222,7 @@ def resize_and_overlay_video(input_video_path, output_video_path, srt_path, font
             temp_audio_path = temp_audio.name
 
         # Load the custom font
-        font = ImageFont.truetype(font_path, font_size)
+        ImageFont.truetype(font_path, font_size)
 
         # Load the subtitles from the SRT file
         subtitles = pysrt.open(srt_path)
