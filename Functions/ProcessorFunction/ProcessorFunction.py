@@ -356,14 +356,12 @@ def main(blob: func.InputStream):
             logging.error("Blob download failed. Aborting processing.")
             return
         
-        # Download font blob to temp
-        logging.info(f"Download font to: {font_path}")
+        # Download font blob to tmp
+        logging.info(f"Downloading font {font_blob_name} to: {font_path}")
         download_font_file(font_container_client, font_blob_name, font_path)
         
         # Create and store SRT file to tmp
         logging.info(f"Starting transcription to create SRT file: {output_srt_path}")
-
-        # Start transcription
         transcribe_video_to_srt(input_file_path, speech_key, speech_service_region, output_srt_path)
 
         # Process video
