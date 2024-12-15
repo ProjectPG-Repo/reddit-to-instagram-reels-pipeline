@@ -146,6 +146,18 @@ def download_blob_with_retries(blob, file_path, retries=3, delay=5):
                 logging.error("Failed to download blob after all retries.")
     return False
 
+def download_font_file(font_container_client, font_blob_name, download_path):
+    """Download a font file from Azure Blob Storage."""
+    
+    # Step 1: Get the blob client for the font file
+    font_blob_client = font_container_client.get_blob_client(font_blob_name)
+    
+    # Step 2: Download the blob to the specified file path with retries
+    if download_blob_with_retries(font_blob_client, download_path):
+        logging.info(f"Font file {font_blob_name} downloaded successfully to {download_path}")
+    else:
+        logging.error(f"Failed to download the font file {font_blob_name}.")
+
 def resize_and_overlay_video(input_video_path, output_video_path, srt_path, font_size, text_color):
     if not os.path.exists(srt_path):
         logging.error(f"Subtitle file not found: {srt_path}")
@@ -323,16 +335,22 @@ def main(blob: func.InputStream):
         input_file_path = os.path.join(temp_dir, input_blob_name)
         output_file_path = os.path.join(temp_dir, f'processed_{input_blob_name}')
         output_srt_path = os.path.join(temp_dir, f"subtitles_{os.path.splitext(input_blob_name)[0]}.srt")
+        font_path = os.path.join(temp_dir, font_blob_name)
 
         # Ensure the directories exist
         os.makedirs(os.path.dirname(input_file_path), exist_ok=True)
         os.makedirs(os.path.dirname(output_file_path), exist_ok=True)
         os.makedirs(os.path.dirname(output_srt_path), exist_ok=True)
+        os.makedirs(os.path.dirname(font_path), exist_ok=True)
 
-        # Download blob with retries
+        # Download input video blob with retries
         if not download_blob_with_retries(blob, input_file_path):
             logging.error("Blob download failed. Aborting processing.")
             return
+        
+        # Download font blob to temp
+        logging.info(f"Download font to: {font_path}")
+        download_font_file(font_container_client, font_blob_name, font_path)
         
         # Create and store SRT file to tmp
         logging.info(f"Starting transcription to create SRT file: {output_srt_path}")
