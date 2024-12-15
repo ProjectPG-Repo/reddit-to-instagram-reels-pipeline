@@ -166,11 +166,11 @@ def download_font_file(font_container_client, font_blob_name, download_path):
         raise
 
 
-def resize_and_overlay_video(input_video_path, output_video_path, srt_path, font_size, text_color):
+def resize_and_overlay_video(input_video_path, output_video_path, srt_path, font_path, font_size, text_color):
     if not os.path.exists(srt_path):
         logging.error(f"Subtitle file not found: {srt_path}")
         return None
-    def render_subtitle_image(text, video_size, initial_font_size, text_color):
+    def render_subtitle_image(text, video_size, font_path, initial_font_size, text_color):
         """Render subtitle text as an image with word wrapping and dynamic font adjustment."""
         max_width = video_size[0] - 60  # Allow some padding
         font_size = initial_font_size
@@ -274,7 +274,7 @@ def resize_and_overlay_video(input_video_path, output_video_path, srt_path, font
                 
                 capitalized_text = sub.text.upper().replace(".", "")
 
-                text_image = render_subtitle_image(capitalized_text, (new_width, 120), font_size, text_color)
+                text_image = render_subtitle_image(capitalized_text, (new_width, 120), font_path, font_size, text_color)
 
                 subtitle_y_position = y_offset + resized_video.size[1]
 
@@ -366,7 +366,7 @@ def main(blob: func.InputStream):
 
         # Process video
         logging.info(f"Processing video: {input_blob_name}")
-        processed_video_path = resize_and_overlay_video(input_file_path, output_file_path, output_srt_path, font_size, text_color)
+        processed_video_path = resize_and_overlay_video(input_file_path, output_file_path, output_srt_path, font_path, font_size, text_color)
 
         if processed_video_path and os.path.exists(processed_video_path):
             # Upload the processed video to the outbound container
