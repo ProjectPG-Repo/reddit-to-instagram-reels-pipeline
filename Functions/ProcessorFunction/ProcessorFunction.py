@@ -33,6 +33,7 @@ os.environ["TMPDIR"] = TEMP_DIR
 # Retrieve connection strings and container names
 storage_connection_string = os.getenv('AzureWebJobsStorage')
 outbound_container_name = os.getenv('outboundBlobStorage')
+font_container_name = os.getenv('fontBlobStorage')
 
 # Get values to use the Azure Speech Service
 speech_key = os.getenv('AzureSpeechServiceKey')
