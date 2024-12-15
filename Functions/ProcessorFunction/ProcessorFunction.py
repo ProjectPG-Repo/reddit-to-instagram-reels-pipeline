@@ -148,15 +148,23 @@ def download_blob_with_retries(blob, file_path, retries=3, delay=5):
 
 def download_font_file(font_container_client, font_blob_name, download_path):
     """Download a font file from Azure Blob Storage."""
-    
-    # Step 1: Get the blob client for the font file
-    font_blob_client = font_container_client.get_blob_client(font_blob_name)
-    
-    # Step 2: Download the blob to the specified file path with retries
-    if download_blob_with_retries(font_blob_client, download_path):
-        logging.info(f"Font file {font_blob_name} downloaded successfully to {download_path}")
-    else:
-        logging.error(f"Failed to download the font file {font_blob_name}.")
+    try:
+        # Check if the font blob exists
+        font_blob_client = font_container_client.get_blob_client(font_blob_name)
+        if not font_blob_client.exists():
+            logging.error(f"Font blob '{font_blob_name}' does not exist in the container.")
+            raise FileNotFoundError(f"Font blob '{font_blob_name}' not found.")
+
+        # Download the blob content to the specified path
+        with open(download_path, "wb") as file:
+            font_blob_data = font_blob_client.download_blob()
+            file.write(font_blob_data.readall())
+        logging.info(f"Font file downloaded successfully to {download_path}")
+
+    except Exception as e:
+        logging.error(f"Failed to download font file '{font_blob_name}': {e}")
+        raise
+
 
 def resize_and_overlay_video(input_video_path, output_video_path, srt_path, font_size, text_color):
     if not os.path.exists(srt_path):
