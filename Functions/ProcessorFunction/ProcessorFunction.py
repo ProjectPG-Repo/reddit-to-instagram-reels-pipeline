@@ -310,6 +310,7 @@ def main(blob: func.InputStream):
             return
 
         outbound_container_client = get_container_client(blob_service_client, outbound_container_name)
+        font_container_client= get_container_client(blob_service_client, font_container_name)
 
         # Get the name of the uploaded blob
         input_blob_name = blob.name
