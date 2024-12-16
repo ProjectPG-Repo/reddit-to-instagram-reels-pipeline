@@ -49,7 +49,8 @@ def format_timestamp(seconds):
     return f"{hours:02}:{minutes:02}:{seconds:02},{milliseconds:03}"
 
 def split_text_by_punctuation(text, start_time, end_time):
-    segments = re.split(r'(?<=[.!?])\s+', text)
+    # Split by punctuation marks followed by whitespace
+    segments = re.split(r'(?<=[.!?,])\s+', text)
     total_duration = end_time - start_time
     segment_durations = []
 
@@ -61,13 +62,13 @@ def split_text_by_punctuation(text, start_time, end_time):
 
     result = []
     current_start_time = start_time
-    
+
     for segment, duration in zip(segments, segment_durations):
         clean_segment = segment.strip()
         current_end_time = current_start_time + duration
         result.append((clean_segment, current_start_time, current_end_time))
         current_start_time = current_end_time
-    
+
     return result
 
 def transcribe_video_to_srt(video_path, speech_key, service_region, output_srt_path):
