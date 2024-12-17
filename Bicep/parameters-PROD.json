@@ -23,6 +23,9 @@
     "outboundBlobStorageName": {
       "value": "outbound"
     },
+    "fontBlobStorageName": {
+      "value": "font"
+    },
     "appSettings": {
       "value": [
         {
@@ -44,6 +47,10 @@
         {
           "name": "outboundBlobStorage",
           "value": "outbound"
+        },
+        {
+          "name": "fontBlobStorage",
+          "value": "font"
         }
       ]
     }
