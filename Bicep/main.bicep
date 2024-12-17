@@ -9,6 +9,7 @@ param appSettings array
 param logAnalyticsWorkspaceName string
 param inboundBlobStorageName string
 param outboundBlobStorageName string
+param fontBlobStorageName string
 
 resource rg 'Microsoft.Resources/resourceGroups@2021-04-01' = {
   name: resourceGroupName
@@ -27,5 +28,6 @@ module resources 'modules/resources.bicep' = {
     logAnalyticsWorkspaceName: logAnalyticsWorkspaceName
     inboundBlobStorageName: inboundBlobStorageName
     outboundBlobStorageName: outboundBlobStorageName
+    fontBlobStorageName : fontBlobStorageName
   }
 }

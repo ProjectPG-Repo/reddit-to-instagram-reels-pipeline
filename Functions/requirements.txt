@@ -6,4 +6,6 @@ moviepy==1.0.3
 Pillow==9.0.0
 imageio==2.31.1
 imageio-ffmpeg==0.2.0
-tweepy
+pysrt==1.1.2  
+numpy==2.0.2
+azure-cognitiveservices-speech==1.41.1

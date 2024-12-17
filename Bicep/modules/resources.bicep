@@ -6,6 +6,7 @@ param appSettings array
 param logAnalyticsWorkspaceName string
 param inboundBlobStorageName string
 param outboundBlobStorageName string
+param fontBlobStorageName string
 
 var storageAccountName = 'projpg${uniqueString(resourceGroup().id)}'
 var appInsightsName = '${functionAppName}-ai'
@@ -80,6 +81,15 @@ resource outboundContainer 'Microsoft.Storage/storageAccounts/blobServices/conta
   name: outboundBlobStorageName  // Just specify the container name
   properties: {
     publicAccess: 'Blob'  // Optional: Control public access (None, Blob, or Container)
+  }
+}
+
+// Blob Container 'font'
+resource fontContainer 'Microsoft.Storage/storageAccounts/blobServices/containers@2021-04-01' = {
+  parent: blobService  // Set the Blob Service as the parent
+  name: fontBlobStorageName  // Just specify the container name
+  properties: {
+    publicAccess: 'None'  // Optional: Control public access (None, Blob, or Container)
   }
 }
 
