@@ -177,6 +177,21 @@ def download_font_file(font_container_client, font_blob_name, download_path):
         logging.error(f"Failed to download font file '{font_blob_name}': {e}")
         raise
 
+def sanitize_txt_openai(srt: str) -> str:
+    """Sanitize sensitive terms in text."""
+    SENSITIVE_TERMS = [
+        r"\bsex\b",          # Match standalone "sex"
+        r"\bsexual\b",       # Match standalone "sexual"
+        r"\sexy\b",          # Match standalone "sexual"
+        r"\*\*\*\*",       # Match "****"
+        r"f\*\*\*",          # Match "f***" 
+        r"\bshit\b",         # Match "shit"
+        r"\bwtf\b",          # Match "wtf"
+    ]
+    combined_pattern = "|".join(SENSITIVE_TERMS)
+    sanitized_txt = re.sub(combined_pattern, "[redacted]", srt, flags=re.IGNORECASE)
+    return sanitized_txt
+
 
 def resize_and_overlay_video(input_video_path, output_video_path, srt_path, font_path, font_size, text_color):
     if not os.path.exists(srt_path):

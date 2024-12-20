@@ -29,8 +29,8 @@ def sanitize_txt(srt: str) -> str:
         r"\bwtf\b",          # Match "wtf"
     ]
     combined_pattern = "|".join(SENSITIVE_TERMS)
-    sanitized_srt = re.sub(combined_pattern, "[redacted]", srt, flags=re.IGNORECASE)
-    return sanitized_srt
+    sanitized_txt = re.sub(combined_pattern, "[redacted]", srt, flags=re.IGNORECASE)
+    return sanitized_txt
 
 def main(req: HttpRequest) -> HttpResponse:
     logging.info("Processing an HTTP request for caption generation.")
