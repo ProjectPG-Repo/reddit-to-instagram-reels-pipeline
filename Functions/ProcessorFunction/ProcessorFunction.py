@@ -43,15 +43,13 @@ speech_key = os.getenv('AzureSpeechServiceKey')
 speech_service_region = os.getenv('SpeechServiceRegion')
 
 # Get values to interact with OpenAI API
-openai_endpoint = os.getenv('OpenAIEndPoint')
-openai_deployment = "gpt-35-turbo" # update this to work with param!
-openai_subscription_key = os.getenv('OpenAISubscriptionKey')
+openai_deployment = os.getenv('OpenAIModel')
 
 # Initialize Azure OpenAI client
 client = AzureOpenAI(
-    azure_endpoint=openai_endpoint,
-    api_key=openai_subscription_key,
-    api_version="2024-05-01-preview",
+    azure_endpoint=os.getenv('OpenAIEndPoint'),
+    api_key=os.getenv('OpenAISubscriptionKey'),
+    api_version= os.getenv('OpenAIAPIVersion')
 )
 
 # Transcription functions
