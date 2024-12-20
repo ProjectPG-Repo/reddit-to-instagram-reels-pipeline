@@ -3,7 +3,7 @@ import azure.functions as func
 import os
 
 endpoint = os.getenv('OpenAIEndPoint')
-deployment = os.getenv('OpenAIDModel')
+deployment = os.getenv('OpenAIModel')
 subscription_key = os.getenv('OpenAISubscriptionKey')
 
 def main(req: func.HttpRequest) -> func.HttpResponse:
