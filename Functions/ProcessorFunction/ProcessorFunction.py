@@ -47,6 +47,13 @@ openai_endpoint = os.getenv('OpenAIEndPoint')
 openai_deployment = "gpt-35-turbo" # update this to work with param!
 openai_subscription_key = os.getenv('OpenAISubscriptionKey')
 
+# Initialize Azure OpenAI client
+client = AzureOpenAI(
+    azure_endpoint=openai_endpoint,
+    api_key=openai_subscription_key,
+    api_version="2024-05-01-preview",
+)
+
 # Transcription functions
 def format_timestamp(seconds):
     td = timedelta(seconds=seconds)
