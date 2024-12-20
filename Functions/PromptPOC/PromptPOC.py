@@ -96,13 +96,12 @@ def main(req: HttpRequest) -> HttpResponse:
         # Get the generated caption
         generated_caption = completion.choices[0].message.content.strip()
 
-        # Return the caption as a JSON response
         return HttpResponse(
-            json.dumps({generated_caption}),
+            json.dumps({"caption": generated_caption}),  # Use a dictionary, not a set
             status_code=200,
             mimetype="application/json"
         )
-
+    
     except Exception as e:
         logging.error(f"Error processing request: {e}")
         return HttpResponse(
