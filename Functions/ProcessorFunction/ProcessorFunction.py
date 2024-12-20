@@ -42,6 +42,11 @@ font_container_name = os.getenv('fontBlobStorage')
 speech_key = os.getenv('AzureSpeechServiceKey')
 speech_service_region = os.getenv('SpeechServiceRegion')
 
+# Get values to interact with OpenAI API
+openai_endpoint = os.getenv('OpenAIEndPoint')
+openai_deployment = "gpt-35-turbo" # update this to work with param!
+openai_subscription_key = os.getenv('OpenAISubscriptionKey')
+
 # Transcription functions
 def format_timestamp(seconds):
     td = timedelta(seconds=seconds)
