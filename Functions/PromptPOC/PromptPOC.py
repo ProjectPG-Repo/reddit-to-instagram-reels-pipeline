@@ -6,14 +6,14 @@ from azure.functions import HttpRequest, HttpResponse
 from openai import AzureOpenAI
 
 # Load environment variables
-endpoint = os.getenv('OpenAIEndPoint')
-deployment = "gpt-35-turbo"
-subscription_key = os.getenv('OpenAISubscriptionKey')
+openai_endpoint = os.getenv('OpenAIEndPoint')
+openai_deployment = "gpt-35-turbo"
+openai_subscription_key = os.getenv('OpenAISubscriptionKey')
 
 # Initialize Azure OpenAI client
 client = AzureOpenAI(
-    azure_endpoint=endpoint,
-    api_key=subscription_key,
+    azure_endpoint=openai_endpoint,
+    api_key=openai_subscription_key,
     api_version="2024-05-01-preview",
 )
 
@@ -82,7 +82,7 @@ def main(req: HttpRequest) -> HttpResponse:
 
         # Generate the completion
         completion = client.chat.completions.create(
-            model=deployment,
+            model=openai_deployment,
             messages=chat_prompt,
             max_tokens=50,
             temperature=0.8,
