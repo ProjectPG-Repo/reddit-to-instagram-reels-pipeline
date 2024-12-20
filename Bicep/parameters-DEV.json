@@ -55,6 +55,10 @@
         {
           "name": "OpenAIModel",
           "value": "gpt-35-turbo"
+        },
+        {
+          "name": "OpenAIAPIVersion",
+          "value": "2024-05-01-preview"
         }
       ]
     }
