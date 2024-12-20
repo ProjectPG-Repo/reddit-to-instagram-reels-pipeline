@@ -443,6 +443,20 @@ def main(blob: func.InputStream):
         logging.info(f"Starting transcription to create SRT file: {output_srt_path}")
         transcribe_video_to_srt(input_file_path, speech_key, speech_service_region, output_srt_path)
 
+
+       # Read the contents of the SRT file
+        srt_contents = ""
+        if os.path.exists(output_srt_path):
+            with open(output_srt_path, 'r', encoding='utf-8') as srt_file:
+                srt_contents = srt_file.read()
+        else:
+            logging.error(f"Failed to locate SRT file at: {output_srt_path}")
+            return
+
+        # Generate an on-screen caption to act as a visual hook
+        generated_caption = generate_caption(os.path.splitext(input_blob_name)[0], srt_contents, client, openai_deployment)
+        logging.info({f'{generated_caption}'})
+
         # Process video
         logging.info(f"Processing video: {input_blob_name}")
         processed_video_path = resize_and_overlay_video(input_file_path, output_file_path, output_srt_path, font_path, font_size, text_color)
