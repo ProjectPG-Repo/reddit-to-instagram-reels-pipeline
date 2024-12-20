@@ -108,3 +108,4 @@ def main(req: HttpRequest) -> HttpResponse:
             "An error occurred while processing the request.",
             status_code=500
         )
+    

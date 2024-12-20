@@ -25,6 +25,9 @@ from azure.cognitiveservices.speech import (
 )
 from azure.storage.blob import BlobServiceClient
 
+# OpenAI
+from openai import AzureOpenAI
+
 # Create a unique temporary directory for this invocation
 TEMP_DIR = tempfile.mkdtemp(prefix=f"video_processing_{uuid.uuid4().hex}_")
 os.environ["IMAGEIO_TEMP"] = TEMP_DIR
