@@ -10,6 +10,8 @@ def main(req: func.HttpRequest) -> func.HttpResponse:
     logging.info('Python HTTP trigger function processed a request.')
 
     return func.HttpResponse(
-        "Hello, World!",
+        endpoint,
+        deployment,
+        subscription_key,
         status_code=200
     )
