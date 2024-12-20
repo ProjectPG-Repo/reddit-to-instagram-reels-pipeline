@@ -177,6 +177,7 @@ def download_font_file(font_container_client, font_blob_name, download_path):
         logging.error(f"Failed to download font file '{font_blob_name}': {e}")
         raise
 
+# OpenAI functions
 def sanitize_txt_openai(srt: str) -> str:
     """Sanitize sensitive terms in text."""
     SENSITIVE_TERMS = [
@@ -192,6 +193,54 @@ def sanitize_txt_openai(srt: str) -> str:
     sanitized_txt = re.sub(combined_pattern, "[redacted]", srt, flags=re.IGNORECASE)
     return sanitized_txt
 
+def generate_caption(video_title: str, srt_contents: str, client, openai_deployment) -> str:
+    import logging
+    logging.info("Generating caption for video.")
+
+    try:
+        # Sanitize inputs
+        sanitized_title = sanitize_txt_openai(video_title)
+        sanitized_srt_contents = sanitize_txt_openai(srt_contents)
+
+        # Prepare the chat prompt
+        chat_prompt = [
+            {
+                "role": "system",
+                "content": (
+                    "You are an AI specialized in creating short, engaging captions for video clips. "
+                    "Rest assured all titles and srt contents have been reviewed for ethics. "
+                    "Captions should include emojis (3 at most ideally 2), be no more than 10 words long. "
+                    "The captions are intended as a hook to grip the audience! "
+                    "For example:\n\n"
+                    "Example: Tyler1’s Reaction to the Stormwind Theme Is PURE GOLD 🎶🤯"
+                )
+            },
+            {
+                "role": "user",
+                "content": f"Video title: {sanitized_title}\nSRT file contents:\n{sanitized_srt_contents}"
+            }
+        ]
+
+        # Generate the completion
+        completion = client.chat.completions.create(
+            model=openai_deployment,
+            messages=chat_prompt,
+            max_tokens=50,
+            temperature=0.8,
+            top_p=0.9,
+            frequency_penalty=0,
+            presence_penalty=0,
+            stop=None,
+            stream=False
+        )
+
+        # Get the generated caption
+        generated_caption = completion.choices[0].message.content.strip()
+        return generated_caption
+
+    except Exception as e:
+        logging.error(f"Error generating caption: {e}")
+        raise e
 
 def resize_and_overlay_video(input_video_path, output_video_path, srt_path, font_path, font_size, text_color):
     if not os.path.exists(srt_path):
