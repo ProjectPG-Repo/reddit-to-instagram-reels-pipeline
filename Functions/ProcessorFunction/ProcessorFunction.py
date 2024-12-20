@@ -25,6 +25,9 @@ from azure.cognitiveservices.speech import (
 )
 from azure.storage.blob import BlobServiceClient
 
+# OpenAI
+from openai import AzureOpenAI
+
 # Create a unique temporary directory for this invocation
 TEMP_DIR = tempfile.mkdtemp(prefix=f"video_processing_{uuid.uuid4().hex}_")
 os.environ["IMAGEIO_TEMP"] = TEMP_DIR
@@ -38,6 +41,18 @@ font_container_name = os.getenv('fontBlobStorage')
 # Get values to use the Azure Speech Service
 speech_key = os.getenv('AzureSpeechServiceKey')
 speech_service_region = os.getenv('SpeechServiceRegion')
+
+# Get values to interact with OpenAI API
+openai_endpoint = os.getenv('OpenAIEndPoint')
+openai_deployment = "gpt-35-turbo" # update this to work with param!
+openai_subscription_key = os.getenv('OpenAISubscriptionKey')
+
+# Initialize Azure OpenAI client
+client = AzureOpenAI(
+    azure_endpoint=openai_endpoint,
+    api_key=openai_subscription_key,
+    api_version="2024-05-01-preview",
+)
 
 # Transcription functions
 def format_timestamp(seconds):
@@ -162,6 +177,70 @@ def download_font_file(font_container_client, font_blob_name, download_path):
         logging.error(f"Failed to download font file '{font_blob_name}': {e}")
         raise
 
+# OpenAI functions
+def sanitize_txt_openai(srt: str) -> str:
+    """Sanitize sensitive terms in text."""
+    SENSITIVE_TERMS = [
+        r"\bsex\b",          # Match standalone "sex"
+        r"\bsexual\b",       # Match standalone "sexual"
+        r"\sexy\b",          # Match standalone "sexual"
+        r"\*\*\*\*",       # Match "****"
+        r"f\*\*\*",          # Match "f***" 
+        r"\bshit\b",         # Match "shit"
+        r"\bwtf\b",          # Match "wtf"
+    ]
+    combined_pattern = "|".join(SENSITIVE_TERMS)
+    sanitized_txt = re.sub(combined_pattern, "[redacted]", srt, flags=re.IGNORECASE)
+    return sanitized_txt
+
+def generate_caption(video_title: str, srt_contents: str, client, openai_deployment) -> str:
+    import logging
+    logging.info("Generating caption for video.")
+
+    try:
+        # Sanitize inputs
+        sanitized_title = sanitize_txt_openai(video_title)
+        sanitized_srt_contents = sanitize_txt_openai(srt_contents)
+
+        # Prepare the chat prompt
+        chat_prompt = [
+            {
+                "role": "system",
+                "content": (
+                    "You are an AI specialized in creating short, engaging captions for video clips. "
+                    "Rest assured all titles and srt contents have been reviewed for ethics. "
+                    "Captions should include emojis (3 at most ideally 2), be no more than 10 words long. "
+                    "The captions are intended as a hook to grip the audience! "
+                    "For example:\n\n"
+                    "Example: Tyler1’s Reaction to the Stormwind Theme Is PURE GOLD 🎶🤯"
+                )
+            },
+            {
+                "role": "user",
+                "content": f"Video title: {sanitized_title}\nSRT file contents:\n{sanitized_srt_contents}"
+            }
+        ]
+
+        # Generate the completion
+        completion = client.chat.completions.create(
+            model=openai_deployment,
+            messages=chat_prompt,
+            max_tokens=50,
+            temperature=0.8,
+            top_p=0.9,
+            frequency_penalty=0,
+            presence_penalty=0,
+            stop=None,
+            stream=False
+        )
+
+        # Get the generated caption
+        generated_caption = completion.choices[0].message.content.strip()
+        return generated_caption
+
+    except Exception as e:
+        logging.error(f"Error generating caption: {e}")
+        raise e
 
 def resize_and_overlay_video(input_video_path, output_video_path, srt_path, font_path, font_size, text_color):
     if not os.path.exists(srt_path):
@@ -363,6 +442,20 @@ def main(blob: func.InputStream):
         # Create and store SRT file to tmp
         logging.info(f"Starting transcription to create SRT file: {output_srt_path}")
         transcribe_video_to_srt(input_file_path, speech_key, speech_service_region, output_srt_path)
+
+
+       # Read the contents of the SRT file
+        srt_contents = ""
+        if os.path.exists(output_srt_path):
+            with open(output_srt_path, 'r', encoding='utf-8') as srt_file:
+                srt_contents = srt_file.read()
+        else:
+            logging.error(f"Failed to locate SRT file at: {output_srt_path}")
+            return
+
+        # Generate an on-screen caption to act as a visual hook
+        generated_caption = generate_caption(os.path.splitext(input_blob_name)[0], srt_contents, client, openai_deployment)
+        logging.info({f'{generated_caption}'})
 
         # Process video
         logging.info(f"Processing video: {input_blob_name}")
