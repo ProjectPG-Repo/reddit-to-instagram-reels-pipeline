@@ -14,6 +14,7 @@ import moviepy.editor as mp
 import numpy as np
 import pysrt
 from PIL import Image, ImageDraw, ImageFont
+import emoji
 
 # Azure SDK imports
 import azure.functions as func
@@ -395,6 +396,7 @@ def main(blob: func.InputStream):
     font_blob_name = 'Roobert-Bold.otf'
     font_size = 48
     text_color = (255, 235, 59)
+    emoji_font_blob_name = 'seguiemj.ttf'
 
 
     # Generate a unique temporary directory for this execution
@@ -421,12 +423,14 @@ def main(blob: func.InputStream):
         output_file_path = os.path.join(temp_dir, f'processed_{input_blob_name}')
         output_srt_path = os.path.join(temp_dir, f"subtitles_{os.path.splitext(input_blob_name)[0]}.srt")
         font_path = os.path.join(temp_dir, font_blob_name)
+        emoji_font_path = os.path.join(temp_dir, emoji_font_blob_name)
 
         # Ensure the directories exist
         os.makedirs(os.path.dirname(input_file_path), exist_ok=True)
         os.makedirs(os.path.dirname(output_file_path), exist_ok=True)
         os.makedirs(os.path.dirname(output_srt_path), exist_ok=True)
         os.makedirs(os.path.dirname(font_path), exist_ok=True)
+        os.makedirs(os.path.dirname(emoji_font_path), exist_ok=True)
 
         # Download input video blob with retries
         if not download_blob_with_retries(blob, input_file_path):
@@ -436,6 +440,9 @@ def main(blob: func.InputStream):
         # Download font blob to tmp
         logging.info(f"Downloading font {font_blob_name} to: {font_path}")
         download_font_file(font_container_client, font_blob_name, font_path)
+
+        logging.info(f"Downloading font {emoji_font_blob_name} to: {emoji_font_path}")
+        download_font_file(font_container_client, emoji_font_blob_name, emoji_font_path)
         
         # Create and store SRT file to tmp
         logging.info(f"Starting transcription to create SRT file: {output_srt_path}")
