@@ -241,40 +241,52 @@ def generate_caption(video_title: str, srt_contents: str, client, openai_deploym
         logging.error(f"Error generating caption: {e}")
         raise e
 
-def resize_and_overlay_video(input_video_path, output_video_path, srt_path, font_path, font_size, text_color):
+def resize_and_overlay_video(input_video_path, output_video_path, srt_path, font_path, emoji_font_path, font_size, text_color, generated_caption="", caption_font_size=None):
     if not os.path.exists(srt_path):
         logging.error(f"Subtitle file not found: {srt_path}")
         return None
-    def render_subtitle_image(text, video_size, font_path, initial_font_size, text_color):
+    def render_subtitle_image(text, video_size, font_path, emoji_font_path, initial_font_size, text_color, is_caption=False):
         """Render subtitle text as an image with word wrapping and dynamic font adjustment."""
-        max_width = video_size[0] - 60  # Allow some padding
+        max_width = video_size[0] - 100 if is_caption else video_size[0] - 80
         font_size = initial_font_size
-        img_height = 150  # Adjust the image height for larger subtitles
+        emoji_scale_factor = 0.85
+        img_height = 350 if is_caption else 180
 
         while True:
             font = ImageFont.truetype(font_path, font_size)
+            emoji_font = ImageFont.truetype(emoji_font_path, int(font_size * emoji_scale_factor))
+            temp_img = Image.new("RGBA", (1, 1), (255, 255, 255, 0))
             draw = ImageDraw.Draw(Image.new("RGBA", (1, 1), (255, 255, 255, 0)))  # Dummy image to measure text
             lines = []
             current_line = ""
+            max_char_height = 0
 
-            # Word wrapping logic
             for word in text.split():
                 test_line = f"{current_line} {word}".strip()
-                width, _ = draw.textsize(test_line, font=font)
-                if width <= max_width:
+                test_line_width = sum(
+                    draw.textsize(char, font=(emoji_font if char in emoji.EMOJI_DATA else font))[0]
+                    for char in test_line
+                )
+                test_line_height = max(
+                    draw.textsize(char, font=(emoji_font if char in emoji.EMOJI_DATA else font))[1]
+                    for char in test_line
+                )
+                if test_line_width <= max_width:
                     current_line = test_line
+                    max_char_height = max(max_char_height, test_line_height)
                 else:
-                    lines.append(current_line)
+                    lines.append((current_line, max_char_height))
                     current_line = word
+                    max_char_height = max(
+                        draw.textsize(char, font=(emoji_font if char in emoji.EMOJI_DATA else font))[1]
+                        for char in word
+                    )
 
             if current_line:
-                lines.append(current_line)
+                lines.append((current_line, max_char_height))
 
-            wrapped_text = "\n".join(lines)
-            _, total_height = draw.multiline_textsize(wrapped_text, font=font)
-
-            # Adjust font size or exit the loop when it fits
-            if total_height > img_height or font_size < 12:
+            total_text_height = sum(line[1] + 5 for line in lines)
+            if total_text_height > img_height or font_size < 12:
                 if font_size > 12:
                     font_size -= 2
                 else:
@@ -282,11 +294,28 @@ def resize_and_overlay_video(input_video_path, output_video_path, srt_path, font
             else:
                 break
 
-        img = Image.new("RGBA", (video_size[0], img_height), (255, 255, 255, 0))  # Transparent background
+        actual_img_height = img_height
+        img = Image.new("RGBA", (video_size[0], actual_img_height), (0, 0, 0, 0))
         draw = ImageDraw.Draw(img)
-        text_width, text_height = draw.multiline_textsize(wrapped_text, font=font)
-        position = ((video_size[0] - text_width) // 2, (img_height - text_height) // 2)  # Center the text
-        draw.multiline_text(position, wrapped_text, font=font, fill=text_color)
+
+        y_offset = (actual_img_height - total_text_height) // 2
+
+        for line, line_height in lines:
+            x_offset = (video_size[0] - sum(draw.textsize(char, font=(emoji_font if char in emoji.EMOJI_DATA else font))[0] for char in line)) // 2
+            for char in line:
+                is_emoji = char in emoji.EMOJI_DATA
+                font = emoji_font if is_emoji else font
+                char_width, char_height = draw.textsize(char, font=font)
+
+                if is_emoji:
+                    emoji_baseline_offset = int(font_size * 0.25)
+                    y_pos = int(y_offset + emoji_baseline_offset)
+                    draw.text((int(x_offset), y_pos), char, font=font, fill=text_color, embedded_color=True)
+                else:
+                    draw.text((int(x_offset), int(y_offset)), char, font=font, fill=text_color)
+
+                x_offset += char_width
+            y_offset += line_height + 5
 
         return np.array(img)
     
@@ -339,6 +368,21 @@ def resize_and_overlay_video(input_video_path, output_video_path, srt_path, font
             y_offset = (new_height - resized_video.size[1]) // 2
             logging.info(f"Video position offsets: x_offset={x_offset}, y_offset={y_offset}")
 
+
+                        # Set a much larger base caption font size
+            caption_font_size = caption_font_size or 100  # Changed from font_size * 5 to fixed large size
+            generated_caption = generated_caption.upper()
+            # Move caption higher up - adjust these values to move it further up or down
+            caption_margin_from_top = int(y_offset * 0.45)  
+            caption_y_position = caption_margin_from_top
+
+            caption_image = render_subtitle_image(
+                generated_caption, (new_width, 400), font_path, emoji_font_path, caption_font_size, text_color="white", is_caption=True
+            )
+            caption_clip = (mp.ImageClip(caption_image, ismask=False)
+                          .set_duration(video.duration)
+                          .set_position(("center", caption_y_position)))
+
             subtitle_clips = []
             for sub in subtitles:
                 start = (sub.start.hours * 3600 + 
@@ -365,6 +409,7 @@ def resize_and_overlay_video(input_video_path, output_video_path, srt_path, font
             final_video = mp.CompositeVideoClip([
                 background,
                 resized_video.set_position((x_offset, y_offset)),
+                 caption_clip,
                 *subtitle_clips
             ])
 
@@ -464,7 +509,7 @@ def main(blob: func.InputStream):
 
         # Process video
         logging.info(f"Processing video: {input_blob_name}")
-        processed_video_path = resize_and_overlay_video(input_file_path, output_file_path, output_srt_path, font_path, font_size, text_color)
+        processed_video_path = resize_and_overlay_video(input_file_path, output_file_path, output_srt_path, font_path, emoji_font_path, font_size, text_color, generated_caption)
 
         if processed_video_path and os.path.exists(processed_video_path):
             # Upload the processed video to the outbound container
