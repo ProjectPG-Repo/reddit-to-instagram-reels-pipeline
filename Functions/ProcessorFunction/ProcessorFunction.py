@@ -396,7 +396,9 @@ def resize_and_overlay_video(input_video_path, output_video_path, srt_path, font
                 
                 capitalized_text = sub.text.upper().replace(".", "")
 
-                text_image = render_subtitle_image(capitalized_text, (new_width, 120), font_path, font_size, text_color)
+                text_image = render_subtitle_image(
+                    capitalized_text, (new_width, 120), font_path, emoji_font_path, font_size, text_color
+                )
 
                 subtitle_y_position = y_offset + resized_video.size[1]
 
