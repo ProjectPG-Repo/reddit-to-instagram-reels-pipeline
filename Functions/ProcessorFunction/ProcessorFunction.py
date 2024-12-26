@@ -242,7 +242,7 @@ def generate_caption(video_title: str, srt_contents: str, client, openai_deploym
         logging.error(f"Error generating caption: {e}")
         raise e
 
-def resize_and_overlay_video(input_video_path, output_video_path, srt_path, font_path, emoji_font_path, font_size, text_color, generated_caption="", caption_font_size=None):
+def resize_and_overlay_video(input_video_path, output_video_path, srt_path, font_path, emoji_font_path, font_size, text_color, logo_font_path, generated_caption="", caption_font_size=None):
     if not os.path.exists(srt_path):
         logging.error(f"Subtitle file not found: {srt_path}")
         return None
@@ -409,11 +409,18 @@ def resize_and_overlay_video(input_video_path, output_video_path, srt_path, font
                                 .set_position(("center", subtitle_y_position)))
                 subtitle_clips.append(text_clip)
 
+
+            overlay_image_clip = (mp.ImageClip(logo_font_path)
+                                  .resize(height=280)  # Adjust height as needed
+                                  .set_duration(video.duration)
+                                  .set_position(("right", "bottom")))
+
             final_video = mp.CompositeVideoClip([
                 background,
                 resized_video.set_position((x_offset, y_offset)),
                  caption_clip,
-                *subtitle_clips
+                *subtitle_clips,
+                overlay_image_clip  # Add the overlay image here
             ])
 
             # Set audio
@@ -519,7 +526,7 @@ def main(blob: func.InputStream):
 
         # Process video
         logging.info(f"Processing video: {input_blob_name}")
-        processed_video_path = resize_and_overlay_video(input_file_path, output_file_path, output_srt_path, font_path, emoji_font_path, font_size, text_color, generated_caption)
+        processed_video_path = resize_and_overlay_video(input_file_path, output_file_path, output_srt_path, font_path, emoji_font_path, font_size, text_color, logo_font_path, generated_caption)
 
         if processed_video_path and os.path.exists(processed_video_path):
             # Upload the processed video to the outbound container
