@@ -38,6 +38,7 @@ os.environ["TMPDIR"] = TEMP_DIR
 storage_connection_string = os.getenv('AzureWebJobsStorage')
 outbound_container_name = os.getenv('outboundBlobStorage')
 font_container_name = os.getenv('fontBlobStorage')
+logo_container_name = os.getenv('logoBlobStorage')
 
 # Get values to use the Azure Speech Service
 speech_key = os.getenv('AzureSpeechServiceKey')
@@ -445,6 +446,7 @@ def main(blob: func.InputStream):
     text_color = (255, 235, 59)
     emoji_font_blob_name = 'seguiemj.ttf'
 
+    logo_blob_name = 'trans-logo.png'
 
     # Generate a unique temporary directory for this execution
     temp_dir = tempfile.mkdtemp(prefix=f"video_processing_{uuid.uuid4().hex}_")
@@ -458,6 +460,7 @@ def main(blob: func.InputStream):
 
         outbound_container_client = get_container_client(blob_service_client, outbound_container_name)
         font_container_client= get_container_client(blob_service_client, font_container_name)
+        logo_container_client = get_container_client(blob_service_client, logo_blob_name)
 
         # Get the name of the uploaded blob
         input_blob_name = blob.name
@@ -471,6 +474,7 @@ def main(blob: func.InputStream):
         output_srt_path = os.path.join(temp_dir, f"subtitles_{os.path.splitext(input_blob_name)[0]}.srt")
         font_path = os.path.join(temp_dir, font_blob_name)
         emoji_font_path = os.path.join(temp_dir, emoji_font_blob_name)
+        logo_font_path = os.path.join(temp_dir, logo_blob_name)
 
         # Ensure the directories exist
         os.makedirs(os.path.dirname(input_file_path), exist_ok=True)
@@ -478,6 +482,7 @@ def main(blob: func.InputStream):
         os.makedirs(os.path.dirname(output_srt_path), exist_ok=True)
         os.makedirs(os.path.dirname(font_path), exist_ok=True)
         os.makedirs(os.path.dirname(emoji_font_path), exist_ok=True)
+        os.makedirs(os.path.dirname(logo_font_path), exist_ok=True)
 
         # Download input video blob with retries
         if not download_blob_with_retries(blob, input_file_path):
@@ -490,6 +495,11 @@ def main(blob: func.InputStream):
 
         logging.info(f"Downloading font {emoji_font_blob_name} to: {emoji_font_path}")
         download_font_file(font_container_client, emoji_font_blob_name, emoji_font_path)
+
+
+        # Download the logo blob to tmp
+        logging.info(f"Downloading font {logo_blob_name} to: {logo_font_path}")
+        download_font_file(logo_container_client, logo_container_client, logo_font_path)
         
         # Create and store SRT file to tmp
         logging.info(f"Starting transcription to create SRT file: {output_srt_path}")
