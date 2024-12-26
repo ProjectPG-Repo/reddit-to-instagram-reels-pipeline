@@ -177,6 +177,26 @@ def download_font_file(font_container_client, font_blob_name, download_path):
         logging.error(f"Failed to download font file '{font_blob_name}': {e}")
         raise
 
+
+def download_png_file(logo_container_client, logo_blob_name, download_path):
+    """Download a PNG file from Azure Blob Storage."""
+    try:
+        # Check if the logo blob exists
+        logo_blob_client = logo_container_client.get_blob_client(logo_blob_name)
+        if not logo_blob_client.exists():
+            logging.error(f"PNG blob '{logo_blob_name}' does not exist in the container.")
+            raise FileNotFoundError(f"PNG blob '{logo_blob_name}' not found.")
+
+        # Download the blob content to the specified path
+        with open(download_path, "wb") as file:
+            logo_blob_data = logo_blob_client.download_blob()
+            file.write(logo_blob_data.readall())
+        logging.info(f"PNG file downloaded successfully to {download_path}")
+
+    except Exception as e:
+        logging.error(f"Failed to download PNG file '{logo_blob_name}': {e}")
+        raise
+
 # OpenAI functions
 def sanitize_txt_openai(srt: str) -> str:
     """Sanitize sensitive terms in text."""
