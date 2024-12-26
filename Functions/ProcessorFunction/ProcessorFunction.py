@@ -519,7 +519,7 @@ def main(blob: func.InputStream):
 
         # Download the logo blob to tmp
         logging.info(f"Downloading font {logo_blob_name} to: {logo_font_path}")
-        download_font_file(logo_container_client, logo_blob_name, logo_font_path)
+        download_png_file(logo_container_client, logo_blob_name, logo_font_path)
         
         # Create and store SRT file to tmp
         logging.info(f"Starting transcription to create SRT file: {output_srt_path}")
