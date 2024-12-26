@@ -59,6 +59,10 @@
         {
           "name": "OpenAIAPIVersion",
           "value": "2024-05-01-preview"
+        },
+        {
+          "name": "logoBlobStorage",
+          "value": "logo"
         }
       ]
     }
