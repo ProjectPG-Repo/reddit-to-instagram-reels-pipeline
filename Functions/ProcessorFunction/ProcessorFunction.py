@@ -158,23 +158,23 @@ def download_blob_with_retries(blob, file_path, retries=3, delay=5):
                 logging.error("Failed to download blob after all retries.")
     return False
 
-def download_font_file(font_container_client, font_blob_name, download_path):
+def download_blob(blob_container_client, blob_name, download_path):
     """Download a font file from Azure Blob Storage."""
     try:
         # Check if the font blob exists
-        font_blob_client = font_container_client.get_blob_client(font_blob_name)
+        font_blob_client = blob_container_client.get_blob_client(blob_name)
         if not font_blob_client.exists():
-            logging.error(f"Font blob '{font_blob_name}' does not exist in the container.")
-            raise FileNotFoundError(f"Font blob '{font_blob_name}' not found.")
+            logging.error(f"Blob '{blob_name}' does not exist in the container.")
+            raise FileNotFoundError(f"Blob '{blob_name}' not found.")
 
         # Download the blob content to the specified path
         with open(download_path, "wb") as file:
             font_blob_data = font_blob_client.download_blob()
             file.write(font_blob_data.readall())
-        logging.info(f"Font file downloaded successfully to {download_path}")
+        logging.info(f"Blob downloaded successfully to {download_path}")
 
     except Exception as e:
-        logging.error(f"Failed to download font file '{font_blob_name}': {e}")
+        logging.error(f"Failed to download blob '{blob_name}': {e}")
         raise
 
 # OpenAI functions
@@ -445,7 +445,6 @@ def main(blob: func.InputStream):
     font_size = 48
     text_color = (255, 235, 59)
     emoji_font_blob_name = 'seguiemj.ttf'
-
     logo_blob_name = 'trans-logo.png'
 
     # Generate a unique temporary directory for this execution
@@ -491,15 +490,14 @@ def main(blob: func.InputStream):
         
         # Download font blob to tmp
         logging.info(f"Downloading font {font_blob_name} to: {font_path}")
-        download_font_file(font_container_client, font_blob_name, font_path)
+        download_blob(font_container_client, font_blob_name, font_path)
 
         logging.info(f"Downloading font {emoji_font_blob_name} to: {emoji_font_path}")
-        download_font_file(font_container_client, emoji_font_blob_name, emoji_font_path)
-
+        download_blob(font_container_client, emoji_font_blob_name, emoji_font_path)
 
         # Download the logo blob to tmp
         logging.info(f"Downloading font {logo_blob_name} to: {logo_font_path}")
-        download_font_file(logo_container_client, logo_blob_name, logo_font_path)
+        download_blob(logo_container_client, logo_blob_name, logo_font_path)
         
         # Create and store SRT file to tmp
         logging.info(f"Starting transcription to create SRT file: {output_srt_path}")
