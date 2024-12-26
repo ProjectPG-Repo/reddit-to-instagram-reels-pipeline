@@ -37,7 +37,9 @@ jobs:
           --parameters @Bicep/parameters-DEV.json \
           --parameters keyReferences="[
                   {\"name\": \"SpeechServiceRegion\", \"value\": \"${{ secrets.SPEECH_SERVICE_REGION }}\"},
-                  {\"name\": \"AzureSpeechServiceKey\", \"value\": \"${{ secrets.AZURE_SPEECH_KEY_DEV }}\"}
+                  {\"name\": \"AzureSpeechServiceKey\", \"value\": \"${{ secrets.AZURE_SPEECH_KEY_DEV }}\"},
+                  {\"name\": \"OpenAIEndPoint\", \"value\": \"${{ secrets.OPENAI_ENDPOINT_DEV }}\"},
+                  {\"name\": \"OpenAISubscriptionKey\", \"value\": \"${{ secrets.OPENAI_SUBSCRIPTION_KEY_DEV }}\"}
                 ]"
 
     - name: Install Azure Functions Core Tools

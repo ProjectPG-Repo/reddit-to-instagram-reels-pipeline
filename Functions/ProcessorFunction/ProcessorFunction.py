@@ -14,6 +14,7 @@ import moviepy.editor as mp
 import numpy as np
 import pysrt
 from PIL import Image, ImageDraw, ImageFont
+import emoji
 
 # Azure SDK imports
 import azure.functions as func
@@ -25,6 +26,9 @@ from azure.cognitiveservices.speech import (
 )
 from azure.storage.blob import BlobServiceClient
 
+# OpenAI
+from openai import AzureOpenAI
+
 # Create a unique temporary directory for this invocation
 TEMP_DIR = tempfile.mkdtemp(prefix=f"video_processing_{uuid.uuid4().hex}_")
 os.environ["IMAGEIO_TEMP"] = TEMP_DIR
@@ -34,10 +38,21 @@ os.environ["TMPDIR"] = TEMP_DIR
 storage_connection_string = os.getenv('AzureWebJobsStorage')
 outbound_container_name = os.getenv('outboundBlobStorage')
 font_container_name = os.getenv('fontBlobStorage')
+logo_container_name = os.getenv('logoBlobStorage')
 
 # Get values to use the Azure Speech Service
 speech_key = os.getenv('AzureSpeechServiceKey')
 speech_service_region = os.getenv('SpeechServiceRegion')
+
+# Get values to interact with OpenAI API
+openai_deployment = os.getenv('OpenAIModel')
+
+# Initialize Azure OpenAI client
+client = AzureOpenAI(
+    azure_endpoint=os.getenv('OpenAIEndPoint'),
+    api_key=os.getenv('OpenAISubscriptionKey'),
+    api_version= os.getenv('OpenAIAPIVersion')
+)
 
 # Transcription functions
 def format_timestamp(seconds):
@@ -143,60 +158,136 @@ def download_blob_with_retries(blob, file_path, retries=3, delay=5):
                 logging.error("Failed to download blob after all retries.")
     return False
 
-def download_font_file(font_container_client, font_blob_name, download_path):
+def download_blob(blob_container_client, blob_name, download_path):
     """Download a font file from Azure Blob Storage."""
     try:
         # Check if the font blob exists
-        font_blob_client = font_container_client.get_blob_client(font_blob_name)
+        font_blob_client = blob_container_client.get_blob_client(blob_name)
         if not font_blob_client.exists():
-            logging.error(f"Font blob '{font_blob_name}' does not exist in the container.")
-            raise FileNotFoundError(f"Font blob '{font_blob_name}' not found.")
+            logging.error(f"Blob '{blob_name}' does not exist in the container.")
+            raise FileNotFoundError(f"Blob '{blob_name}' not found.")
 
         # Download the blob content to the specified path
         with open(download_path, "wb") as file:
             font_blob_data = font_blob_client.download_blob()
             file.write(font_blob_data.readall())
-        logging.info(f"Font file downloaded successfully to {download_path}")
+        logging.info(f"Blob downloaded successfully to {download_path}")
 
     except Exception as e:
-        logging.error(f"Failed to download font file '{font_blob_name}': {e}")
+        logging.error(f"Failed to download blob '{blob_name}': {e}")
         raise
 
+# OpenAI functions
+def sanitize_txt_openai(srt: str) -> str:
+    """Sanitize sensitive terms in text."""
+    SENSITIVE_TERMS = [
+        r"\bsex\b",          # Match standalone "sex"
+        r"\bsexual\b",       # Match standalone "sexual"
+        r"\sexy\b",          # Match standalone "sexual"
+        r"\*\*\*\*",       # Match "****"
+        r"f\*\*\*",          # Match "f***" 
+        r"\bshit\b",         # Match "shit"
+        r"\bwtf\b",          # Match "wtf"
+    ]
+    combined_pattern = "|".join(SENSITIVE_TERMS)
+    sanitized_txt = re.sub(combined_pattern, "[redacted]", srt, flags=re.IGNORECASE)
+    return sanitized_txt
 
-def resize_and_overlay_video(input_video_path, output_video_path, srt_path, font_path, font_size, text_color):
+def generate_caption(video_title: str, srt_contents: str, client, openai_deployment) -> str:
+    import logging
+    logging.info("Generating caption for video.")
+
+    try:
+        # Sanitize inputs
+        sanitized_title = sanitize_txt_openai(video_title)
+        sanitized_srt_contents = sanitize_txt_openai(srt_contents)
+
+        # Prepare the chat prompt
+        chat_prompt = [
+            {
+                "role": "system",
+                "content": (
+                    "You are an AI specialized in creating short, engaging captions for video clips. "
+                    "Rest assured all titles and srt contents have been reviewed for ethics. "
+                    "Captions should include emojis (3 at most ideally 2), be no more than 10 words long. "
+                    "The captions are intended as a hook to grip the audience! "
+                    "For example:\n\n"
+                    "Example: Tyler1’s Reaction to the Stormwind Theme Is PURE GOLD 🎶🤯"
+                )
+            },
+            {
+                "role": "user",
+                "content": f"Video title: {sanitized_title}\nSRT file contents:\n{sanitized_srt_contents}"
+            }
+        ]
+
+        # Generate the completion
+        completion = client.chat.completions.create(
+            model=openai_deployment,
+            messages=chat_prompt,
+            max_tokens=50,
+            temperature=0.8,
+            top_p=0.9,
+            frequency_penalty=0,
+            presence_penalty=0,
+            stop=None,
+            stream=False
+        )
+
+        # Get the generated caption
+        generated_caption = completion.choices[0].message.content.strip()
+        return generated_caption
+
+    except Exception as e:
+        logging.error(f"Error generating caption: {e}")
+        raise e
+
+def resize_and_overlay_video(input_video_path, output_video_path, srt_path, font_path, emoji_font_path, font_size, text_color, logo_font_path, generated_caption="", caption_font_size=None):
     if not os.path.exists(srt_path):
         logging.error(f"Subtitle file not found: {srt_path}")
         return None
-    def render_subtitle_image(text, video_size, font_path, initial_font_size, text_color):
+    def render_subtitle_image(text, video_size, font_path, emoji_font_path, initial_font_size, text_color, is_caption=False):
         """Render subtitle text as an image with word wrapping and dynamic font adjustment."""
-        max_width = video_size[0] - 60  # Allow some padding
+        max_width = video_size[0] - 100 if is_caption else video_size[0] - 80
         font_size = initial_font_size
-        img_height = 150  # Adjust the image height for larger subtitles
+        emoji_scale_factor = 0.85
+        img_height = 350 if is_caption else 180
 
         while True:
             font = ImageFont.truetype(font_path, font_size)
+            emoji_font = ImageFont.truetype(emoji_font_path, int(font_size * emoji_scale_factor))
+            temp_img = Image.new("RGBA", (1, 1), (255, 255, 255, 0))
             draw = ImageDraw.Draw(Image.new("RGBA", (1, 1), (255, 255, 255, 0)))  # Dummy image to measure text
             lines = []
             current_line = ""
+            max_char_height = 0
 
-            # Word wrapping logic
             for word in text.split():
                 test_line = f"{current_line} {word}".strip()
-                width, _ = draw.textsize(test_line, font=font)
-                if width <= max_width:
+                test_line_width = sum(
+                    draw.textsize(char, font=(emoji_font if char in emoji.EMOJI_DATA else font))[0]
+                    for char in test_line
+                )
+                test_line_height = max(
+                    draw.textsize(char, font=(emoji_font if char in emoji.EMOJI_DATA else font))[1]
+                    for char in test_line
+                )
+                if test_line_width <= max_width:
                     current_line = test_line
+                    max_char_height = max(max_char_height, test_line_height)
                 else:
-                    lines.append(current_line)
+                    lines.append((current_line, max_char_height))
                     current_line = word
+                    max_char_height = max(
+                        draw.textsize(char, font=(emoji_font if char in emoji.EMOJI_DATA else font))[1]
+                        for char in word
+                    )
 
             if current_line:
-                lines.append(current_line)
+                lines.append((current_line, max_char_height))
 
-            wrapped_text = "\n".join(lines)
-            _, total_height = draw.multiline_textsize(wrapped_text, font=font)
-
-            # Adjust font size or exit the loop when it fits
-            if total_height > img_height or font_size < 12:
+            total_text_height = sum(line[1] + 5 for line in lines)
+            if total_text_height > img_height or font_size < 12:
                 if font_size > 12:
                     font_size -= 2
                 else:
@@ -204,11 +295,28 @@ def resize_and_overlay_video(input_video_path, output_video_path, srt_path, font
             else:
                 break
 
-        img = Image.new("RGBA", (video_size[0], img_height), (255, 255, 255, 0))  # Transparent background
+        actual_img_height = img_height
+        img = Image.new("RGBA", (video_size[0], actual_img_height), (0, 0, 0, 0))
         draw = ImageDraw.Draw(img)
-        text_width, text_height = draw.multiline_textsize(wrapped_text, font=font)
-        position = ((video_size[0] - text_width) // 2, (img_height - text_height) // 2)  # Center the text
-        draw.multiline_text(position, wrapped_text, font=font, fill=text_color)
+
+        y_offset = (actual_img_height - total_text_height) // 2
+
+        for line, line_height in lines:
+            x_offset = (video_size[0] - sum(draw.textsize(char, font=(emoji_font if char in emoji.EMOJI_DATA else font))[0] for char in line)) // 2
+            for char in line:
+                is_emoji = char in emoji.EMOJI_DATA
+                font = emoji_font if is_emoji else font
+                char_width, char_height = draw.textsize(char, font=font)
+
+                if is_emoji:
+                    emoji_baseline_offset = int(font_size * 0.25)
+                    y_pos = int(y_offset + emoji_baseline_offset)
+                    draw.text((int(x_offset), y_pos), char, font=font, fill=text_color, embedded_color=True)
+                else:
+                    draw.text((int(x_offset), int(y_offset)), char, font=font, fill=text_color)
+
+                x_offset += char_width
+            y_offset += line_height + 5
 
         return np.array(img)
     
@@ -261,6 +369,21 @@ def resize_and_overlay_video(input_video_path, output_video_path, srt_path, font
             y_offset = (new_height - resized_video.size[1]) // 2
             logging.info(f"Video position offsets: x_offset={x_offset}, y_offset={y_offset}")
 
+
+                        # Set a much larger base caption font size
+            caption_font_size = caption_font_size or 100  # Changed from font_size * 5 to fixed large size
+            generated_caption = generated_caption.upper()
+            # Move caption higher up - adjust these values to move it further up or down
+            caption_margin_from_top = int(y_offset * 0.45)  
+            caption_y_position = caption_margin_from_top
+
+            caption_image = render_subtitle_image(
+                generated_caption, (new_width, 400), font_path, emoji_font_path, caption_font_size, text_color="white", is_caption=True
+            )
+            caption_clip = (mp.ImageClip(caption_image, ismask=False)
+                          .set_duration(video.duration)
+                          .set_position(("center", caption_y_position)))
+
             subtitle_clips = []
             for sub in subtitles:
                 start = (sub.start.hours * 3600 + 
@@ -274,7 +397,9 @@ def resize_and_overlay_video(input_video_path, output_video_path, srt_path, font
                 
                 capitalized_text = sub.text.upper().replace(".", "")
 
-                text_image = render_subtitle_image(capitalized_text, (new_width, 120), font_path, font_size, text_color)
+                text_image = render_subtitle_image(
+                    capitalized_text, (new_width, 120), font_path, emoji_font_path, font_size, text_color
+                )
 
                 subtitle_y_position = y_offset + resized_video.size[1]
 
@@ -284,10 +409,18 @@ def resize_and_overlay_video(input_video_path, output_video_path, srt_path, font
                                 .set_position(("center", subtitle_y_position)))
                 subtitle_clips.append(text_clip)
 
+
+            overlay_image_clip = (mp.ImageClip(logo_font_path)
+                                  .resize(height=280)  # Adjust height as needed
+                                  .set_duration(video.duration)
+                                  .set_position(("right", "bottom")))
+
             final_video = mp.CompositeVideoClip([
                 background,
                 resized_video.set_position((x_offset, y_offset)),
-                *subtitle_clips
+                 caption_clip,
+                *subtitle_clips,
+                overlay_image_clip  # Add the overlay image here
             ])
 
             # Set audio
@@ -318,7 +451,8 @@ def main(blob: func.InputStream):
     font_blob_name = 'Roobert-Bold.otf'
     font_size = 48
     text_color = (255, 235, 59)
-
+    emoji_font_blob_name = 'seguiemj.ttf'
+    logo_blob_name = 'trans-logo.png'
 
     # Generate a unique temporary directory for this execution
     temp_dir = tempfile.mkdtemp(prefix=f"video_processing_{uuid.uuid4().hex}_")
@@ -332,6 +466,7 @@ def main(blob: func.InputStream):
 
         outbound_container_client = get_container_client(blob_service_client, outbound_container_name)
         font_container_client= get_container_client(blob_service_client, font_container_name)
+        logo_container_client = get_container_client(blob_service_client, logo_container_name)
 
         # Get the name of the uploaded blob
         input_blob_name = blob.name
@@ -344,12 +479,16 @@ def main(blob: func.InputStream):
         output_file_path = os.path.join(temp_dir, f'processed_{input_blob_name}')
         output_srt_path = os.path.join(temp_dir, f"subtitles_{os.path.splitext(input_blob_name)[0]}.srt")
         font_path = os.path.join(temp_dir, font_blob_name)
+        emoji_font_path = os.path.join(temp_dir, emoji_font_blob_name)
+        logo_font_path = os.path.join(temp_dir, logo_blob_name)
 
         # Ensure the directories exist
         os.makedirs(os.path.dirname(input_file_path), exist_ok=True)
         os.makedirs(os.path.dirname(output_file_path), exist_ok=True)
         os.makedirs(os.path.dirname(output_srt_path), exist_ok=True)
         os.makedirs(os.path.dirname(font_path), exist_ok=True)
+        os.makedirs(os.path.dirname(emoji_font_path), exist_ok=True)
+        os.makedirs(os.path.dirname(logo_font_path), exist_ok=True)
 
         # Download input video blob with retries
         if not download_blob_with_retries(blob, input_file_path):
@@ -358,15 +497,36 @@ def main(blob: func.InputStream):
         
         # Download font blob to tmp
         logging.info(f"Downloading font {font_blob_name} to: {font_path}")
-        download_font_file(font_container_client, font_blob_name, font_path)
+        download_blob(font_container_client, font_blob_name, font_path)
+
+        logging.info(f"Downloading font {emoji_font_blob_name} to: {emoji_font_path}")
+        download_blob(font_container_client, emoji_font_blob_name, emoji_font_path)
+
+        # Download the logo blob to tmp
+        logging.info(f"Downloading font {logo_blob_name} to: {logo_font_path}")
+        download_blob(logo_container_client, logo_blob_name, logo_font_path)
         
         # Create and store SRT file to tmp
         logging.info(f"Starting transcription to create SRT file: {output_srt_path}")
         transcribe_video_to_srt(input_file_path, speech_key, speech_service_region, output_srt_path)
 
+
+       # Read the contents of the SRT file
+        srt_contents = ""
+        if os.path.exists(output_srt_path):
+            with open(output_srt_path, 'r', encoding='utf-8') as srt_file:
+                srt_contents = srt_file.read()
+        else:
+            logging.error(f"Failed to locate SRT file at: {output_srt_path}")
+            return
+
+        # Generate an on-screen caption to act as a visual hook
+        generated_caption = generate_caption(os.path.splitext(input_blob_name)[0], srt_contents, client, openai_deployment)
+        logging.info({f'{generated_caption}'})
+
         # Process video
         logging.info(f"Processing video: {input_blob_name}")
-        processed_video_path = resize_and_overlay_video(input_file_path, output_file_path, output_srt_path, font_path, font_size, text_color)
+        processed_video_path = resize_and_overlay_video(input_file_path, output_file_path, output_srt_path, font_path, emoji_font_path, font_size, text_color, logo_font_path, generated_caption)
 
         if processed_video_path and os.path.exists(processed_video_path):
             # Upload the processed video to the outbound container
