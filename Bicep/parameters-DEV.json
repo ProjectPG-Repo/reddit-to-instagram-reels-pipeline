@@ -26,6 +26,9 @@
     "fontBlobStorageName": {
       "value": "font"
     },
+    "logoBlobStorageName": {
+      "value": "logo"
+    },
     "appSettings": {
       "value": [
         {
