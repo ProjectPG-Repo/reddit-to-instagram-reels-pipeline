@@ -113,7 +113,7 @@ resource storageLifecyclePolicy 'Microsoft.Storage/storageAccounts/managementPol
       rules: [
         {
           enabled: true
-          name: 'DeleteBlobsOlderThan24Hours'
+          name: 'DeleteBlobsOlderThan24HoursOutbound'
           type: 'Lifecycle'
           definition: {
             actions: {
@@ -129,6 +129,28 @@ resource storageLifecyclePolicy 'Microsoft.Storage/storageAccounts/managementPol
               ]
               prefixMatch: [
                 '${outboundBlobStorageName}/'  // Match the blobs in the outbound container
+              ]
+            }
+          }
+        }
+        {
+          enabled: true
+          name: 'DeleteBlobsOlderThan24HoursInbound'
+          type: 'Lifecycle'
+          definition: {
+            actions: {
+              baseBlob: {
+                delete: {
+                  daysAfterModificationGreaterThan: 1
+                }
+              }
+            }
+            filters: {
+              blobTypes: [
+                'blockBlob'
+              ]
+              prefixMatch: [
+                '${inboundBlobStorageName}/'  // Match the blobs in the outbound container
               ]
             }
           }
