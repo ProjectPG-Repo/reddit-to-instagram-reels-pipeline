@@ -113,7 +113,7 @@ resource storageLifecyclePolicy 'Microsoft.Storage/storageAccounts/managementPol
       rules: [
         {
           enabled: true
-          name: 'DeleteBlobsOlderThan24HoursOutBound'
+          name: 'DeleteBlobsOlderThan24HoursOutbound'
           type: 'Lifecycle'
           definition: {
             actions: {
