@@ -44,6 +44,17 @@ def download_video(url, output_path):
     except subprocess.CalledProcessError as e:
         print(f"Failed to download the video: {e}")
 
+def initialize_blob_service(connection_string):
+    """Initialize the Blob Service Client."""
+    if not connection_string:
+        logging.error("Azure Blob Storage connection string is missing.")
+        return None
+    return BlobServiceClient.from_connection_string(connection_string)
+
+def get_container_client(blob_service_client, container_name):
+    """Get the container client."""
+    return blob_service_client.get_container_client(container_name)
+
 def main(req: func.HttpRequest) -> func.HttpResponse:
     post = find_first_video_post(subreddit)
     if post:
