@@ -4,6 +4,13 @@ import os
 import praw
 import subprocess
 from azure.storage.blob import BlobServiceClient
+import tempfile
+import uuid
+
+# Create a unique temporary directory for this invocation
+TEMP_DIR = tempfile.mkdtemp(prefix=f"video_processing_{uuid.uuid4().hex}_")
+os.environ["IMAGEIO_TEMP"] = TEMP_DIR
+os.environ["TMPDIR"] = TEMP_DIR
 
 reddit = praw.Reddit(
     client_id=os.getenv('RedditClientId'),
