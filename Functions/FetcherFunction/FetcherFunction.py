@@ -3,6 +3,7 @@ import azure.functions as func
 import os
 import praw
 import subprocess
+from azure.storage.blob import BlobServiceClient
 
 reddit = praw.Reddit(
     client_id=os.getenv('RedditClientId'),
@@ -21,6 +22,17 @@ def find_first_video_post(subreddit):
             logging.info(f"URL: {post.url}")
             return post
     return None
+
+def download_video(url, output_path):
+    """
+    Download a video from the given URL using yt-dlp.
+    """
+    try:
+        print("Downloading the video using yt-dlp...")
+        subprocess.run(["yt-dlp", "-o", output_path + ".mp4", url], check=True)
+        print(f"Video downloaded successfully as '{output_path}'")
+    except subprocess.CalledProcessError as e:
+        print(f"Failed to download the video: {e}")
 
 def main(req: func.HttpRequest) -> func.HttpResponse:
     post = find_first_video_post(subreddit)
