@@ -2,6 +2,7 @@ import logging
 import azure.functions as func
 import os
 import praw
+import subprocess
 
 reddit = praw.Reddit(
     client_id=os.getenv('RedditClientId'),
