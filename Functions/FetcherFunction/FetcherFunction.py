@@ -12,6 +12,9 @@ TEMP_DIR = tempfile.mkdtemp(prefix=f"video_processing_{uuid.uuid4().hex}_")
 os.environ["IMAGEIO_TEMP"] = TEMP_DIR
 os.environ["TMPDIR"] = TEMP_DIR
 
+storage_connection_string = os.getenv('AzureWebJobsStorage')
+outbound_container_name = os.getenv('inboundBlobStorage')
+
 reddit = praw.Reddit(
     client_id=os.getenv('RedditClientId'),
     client_secret=os.getenv('RedditClientSecret'),
