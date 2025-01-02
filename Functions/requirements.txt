@@ -11,3 +11,4 @@ numpy==2.0.2
 azure-cognitiveservices-speech==1.41.1
 openai
 emoji
+yt_dlp
