@@ -7,11 +7,6 @@ from azure.storage.blob import BlobServiceClient
 import tempfile
 import uuid
 
-# Create a unique temporary directory for this invocation
-TEMP_DIR = tempfile.mkdtemp(prefix=f"video_processing_{uuid.uuid4().hex}_")
-os.environ["IMAGEIO_TEMP"] = TEMP_DIR
-os.environ["TMPDIR"] = TEMP_DIR
-
 storage_connection_string = os.getenv('AzureWebJobsStorage')
 outbound_container_name = os.getenv('inboundBlobStorage')
 
@@ -56,6 +51,8 @@ def get_container_client(blob_service_client, container_name):
     return blob_service_client.get_container_client(container_name)
 
 def main(req: func.HttpRequest) -> func.HttpResponse:
+
+
     post = find_first_video_post(subreddit)
     if post:
         return func.HttpResponse(
