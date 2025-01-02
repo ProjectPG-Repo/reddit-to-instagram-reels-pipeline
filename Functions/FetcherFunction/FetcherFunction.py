@@ -5,6 +5,7 @@ import praw
 import subprocess
 from azure.storage.blob import BlobServiceClient
 import tempfile
+from yt_dlp import YoutubeDL
 
 storage_connection_string = os.getenv('AzureWebJobsStorage')
 inbound_container_name = os.getenv('inboundBlobStorage')
@@ -32,13 +33,15 @@ def download_video(url, output_path):
     Download a video from the given URL using yt-dlp.
     """
     try:
-        logging.info("Downloading the video using yt-dlp...")
-        subprocess.run(["yt-dlp", "-o", output_path, url], check=True)
+        logging.info("Downloading the video using yt-dlp (Python API)...")
+        ydl_opts = {'outtmpl': output_path}
+        with YoutubeDL(ydl_opts) as ydl:
+            ydl.download([url])
         logging.info(f"Video downloaded successfully as '{output_path}'")
-    except subprocess.CalledProcessError as e:
+    except Exception as e:
         logging.error(f"Failed to download the video: {e}")
         raise
-
+    
 def initialize_blob_service(connection_string):
     """Initialize the Blob Service Client."""
     if not connection_string:
