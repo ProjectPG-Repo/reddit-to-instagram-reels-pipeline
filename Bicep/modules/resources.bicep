@@ -72,7 +72,7 @@ resource inboundContainer 'Microsoft.Storage/storageAccounts/blobServices/contai
   parent: blobService  // Set the Blob Service as the parent
   name: inboundBlobStorageName  // Just specify the container name
   properties: {
-    publicAccess: 'None'  // Optional: Control public access (None, Blob, or Container)
+    publicAccess: 'Blob'  // Optional: Control public access (None, Blob, or Container)
   }
 }
 

@@ -2,7 +2,6 @@ import logging
 import azure.functions as func
 import os
 import praw
-import subprocess
 from azure.storage.blob import BlobServiceClient
 import tempfile
 from yt_dlp import YoutubeDL
@@ -41,7 +40,7 @@ def download_video(url, output_path):
     except Exception as e:
         logging.error(f"Failed to download the video: {e}")
         raise
-    
+
 def initialize_blob_service(connection_string):
     """Initialize the Blob Service Client."""
     if not connection_string:
