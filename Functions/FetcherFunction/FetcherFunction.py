@@ -53,51 +53,28 @@ def get_mirror_link(post):
 
 def download_video(url, output_path):
     """
-    Download a video from various platforms (including Twitch clips) using yt-dlp.
-    
-    Args:
-        url (str): URL of the video to download
-        output_path (str): Path where the video will be saved
+    Download a video from various platforms (including mirror sites) using yt-dlp.
     """
     try:
         logging.info(f"Downloading video from {url}...")
-        
         ydl_opts = {
             'outtmpl': output_path,
-            # Use best format but limit resolution
-            'format': 'best[height<=720]',
-            
-            # Post-processing to ensure consistent output
-            'postprocessor_args': [
-                '-vf', 'scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2',
-                '-preset', 'medium'
-            ],
-            
+            'format': 'bestvideo[ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]',
+            'merge_output_format': 'mp4',
             'postprocessors': [{
                 'key': 'FFmpegVideoConvertor',
                 'preferedformat': 'mp4',
             }],
-            
-            # Add user agent to avoid platform restrictions
             'http_headers': {
-                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36'
-            },
-            
-            'progress_hooks': [lambda d: logging.info(f"Downloaded {d['_percent_str']} of the video")]
+                'User-Agent': 'Mozilla/5.0'
+            }
         }
-        
         with YoutubeDL(ydl_opts) as ydl:
-            # First, try to get info to check available formats
-            try:
-                info = ydl.extract_info(url, download=False)
-                logging.info(f"Found video: {info.get('title', 'Untitled')}")
-            except Exception as e:
-                logging.warning(f"Couldn't extract info: {e}")
-                
-            # Proceed with download
             ydl.download([url])
-            
-        logging.info(f"Video downloaded successfully as '{output_path}'")
+            logging.info(f"Video downloaded successfully as '{output_path}'")
+    except Exception as e:
+        logging.error(f"Failed to download the video: {e}")
+        raise
         
     except Exception as e:
         logging.error(f"Failed to download the video: {e}")
