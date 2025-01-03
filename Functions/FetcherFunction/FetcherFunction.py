@@ -5,6 +5,7 @@ import praw
 from azure.storage.blob import BlobServiceClient
 import tempfile
 from yt_dlp import YoutubeDL
+import re
 
 storage_connection_string = os.getenv('AzureWebJobsStorage')
 inbound_container_name = os.getenv('inboundBlobStorage')
@@ -25,6 +26,29 @@ def find_first_video_post(subreddit):
             logging.info(f"Title: {post.title}")
             logging.info(f"URL: {post.url}")
             return post
+    return None
+
+def get_mirror_link(post):
+    """
+    Extract mirror link from the first pinned moderator comment.
+    
+    Args:
+        post (praw.models.Submission): Reddit post to check
+        
+    Returns:
+        str or None: Mirror link if found, None otherwise
+    """
+    try:
+        post.comments.replace_more(limit=0)  # Load all top-level comments
+        for comment in post.comments:
+            # Check if comment is pinned and by moderator
+            if comment.stickied and comment.distinguished == 'moderator':
+                # Use regex to find arazu.io URLs
+                urls = re.findall(r'https?://(?:www\.)?arazu\.io/[^\s\)\]]*', comment.body)
+                if urls:
+                    return urls[0]  # Return the first arazu.io URL found
+    except Exception as e:
+        logging.error(f"Error getting mirror link: {e}")
     return None
 
 def download_video(url, output_path):
@@ -100,6 +124,24 @@ def upload_to_blob(container_client, file_path, blob_name):
         logging.error(f"Failed to upload file to blob storage: {e}")
         raise
 
+
+def sanitize_title(title):
+    """
+    Sanitize the title for use as a filename.
+    
+    Args:
+        title (str): Original title
+        
+    Returns:
+        str: Sanitized title
+    """
+    # Remove invalid filename characters
+    invalid_chars = '<>:"/\\|?*'
+    for char in invalid_chars:
+        title = title.replace(char, '')
+    
+    return title.strip()
+
 def main(req: func.HttpRequest) -> func.HttpResponse:
     # Initialize Blob Service Client
     blob_service_client = initialize_blob_service(storage_connection_string)
@@ -110,16 +152,18 @@ def main(req: func.HttpRequest) -> func.HttpResponse:
     inbound_container_client = get_container_client(blob_service_client, inbound_container_name)
 
     post = find_first_video_post(subreddit)
-    if post:
+    mirror_url = get_mirror_link(post)
+    if mirror_url:
+        logging.info(f"Found mirror URL: {mirror_url}")
         try:
             with tempfile.TemporaryDirectory() as temp_dir:
                 video_file_path = os.path.join(temp_dir, "video.mp4")
 
                 # Download the video
-                download_video(post.url, video_file_path)
+                download_video(mirror_url, video_file_path)
 
                 # Use the title of the post as the blob name
-                sanitized_title = post.title.replace("/", "-").replace("\\", "-")  # Sanitize the title for file name
+                sanitized_title = sanitize_title(post.title)
                 blob_name = f"{sanitized_title}.mp4"
 
                 # Upload the video to Azure Blob Storage
