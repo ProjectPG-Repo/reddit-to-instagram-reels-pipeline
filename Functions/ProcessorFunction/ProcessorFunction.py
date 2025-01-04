@@ -8,6 +8,7 @@ import time
 import traceback
 import uuid
 from datetime import timedelta
+import random
 
 # Third-party libraries
 import moviepy.editor as mp
@@ -36,6 +37,7 @@ os.environ["TMPDIR"] = TEMP_DIR
 
 # Retrieve connection strings and container names
 storage_connection_string = os.getenv('AzureWebJobsStorage')
+inbound_container_name = os.getenv('inboundBlobStorage')
 outbound_container_name = os.getenv('outboundBlobStorage')
 font_container_name = os.getenv('fontBlobStorage')
 logo_container_name = os.getenv('logoBlobStorage')
@@ -176,6 +178,24 @@ def download_blob(blob_container_client, blob_name, download_path):
     except Exception as e:
         logging.error(f"Failed to download blob '{blob_name}': {e}")
         raise
+
+def list_blobs(container_client):
+    """List all blobs in a container."""
+    try:
+        return list(container_client.list_blobs())
+    except Exception as e:
+        logging.error(f"Error listing blobs: {e}")
+        raise e
+    
+def group_blobs_by_folder(blobs_list):
+    """Group blobs by folder structure."""
+    blob_folders = {}
+    for blob in blobs_list:
+        folder_name = '/'.join(blob.name.split('/')[:-1])
+        if folder_name not in blob_folders:
+            blob_folders[folder_name] = []
+        blob_folders[folder_name].append(blob)
+    return blob_folders
 
 # OpenAI functions
 def sanitize_txt_openai(srt: str) -> str:
@@ -446,7 +466,7 @@ def resize_and_overlay_video(input_video_path, output_video_path, srt_path, font
         logging.error(traceback.format_exc())
         return None
 
-def main(blob: func.InputStream):
+def main(req: func.HttpRequest) -> func.HttpResponse:
 
     font_blob_name = 'Roobert-Bold.otf'
     font_size = 48
@@ -464,12 +484,42 @@ def main(blob: func.InputStream):
             logging.error("Failed to initialize blob service.")
             return
 
+        inbound_container_client = get_container_client(blob_service_client, inbound_container_name)
         outbound_container_client = get_container_client(blob_service_client, outbound_container_name)
         font_container_client= get_container_client(blob_service_client, font_container_name)
         logo_container_client = get_container_client(blob_service_client, logo_container_name)
 
+         # List all blobs in the inbound container (for the image)
+        try:
+            blobs_list = list_blobs(inbound_container_client)
+        except Exception as e:
+            logging.error(f"Error listing blobs in the inbound container: {e}")
+            return
+        
+        if not blobs_list:
+            logging.info("No blobs found in the inbound container.")
+            return
+        
+        # Group blobs by folder structure and select a random folder
+        blob_folders = group_blobs_by_folder(blobs_list)
+        if not blob_folders:
+            logging.info("No folders found in the inbound container.")
+            return
+        
+        selected_folder = random.choice(list(blob_folders.keys()))
+        
+        # Filter out non-image files
+        image_blobs = [blob for blob in blob_folders[selected_folder] if blob.name.lower().endswith((".mp4"))]
+
+        # Ensure exactly one image file is present
+        if len(image_blobs) != 1:
+            logging.error(f"Expected exactly one image in the folder '{selected_folder}', but found {len(image_blobs)}.")
+            return
+
+        image_blob = image_blobs[0]
+
         # Get the name of the uploaded blob
-        input_blob_name = blob.name
+        input_blob_name = image_blob.name
         if not input_blob_name.lower().endswith('.mp4'):
             logging.info(f"Skipping non-MP4 file: {input_blob_name}")
             return
@@ -491,7 +541,7 @@ def main(blob: func.InputStream):
         os.makedirs(os.path.dirname(logo_font_path), exist_ok=True)
 
         # Download input video blob with retries
-        if not download_blob_with_retries(blob, input_file_path):
+        if not download_blob_with_retries(image_blob, input_file_path):
             logging.error("Blob download failed. Aborting processing.")
             return
         
@@ -532,7 +582,7 @@ def main(blob: func.InputStream):
             # Upload the processed video to the outbound container
             with open(processed_video_path, 'rb') as output_file:
                 outbound_container_client.upload_blob(
-                    name=f'{os.path.basename(blob.name)}', 
+                    name=f'{os.path.basename(image_blob.name)}', 
                     data=output_file
                 )
             logging.info(f"Successfully processed and uploaded: processed_{input_blob_name}")
