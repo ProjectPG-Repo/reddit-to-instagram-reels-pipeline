@@ -18,15 +18,27 @@ reddit = praw.Reddit(
 
 subreddit = reddit.subreddit('livestreamfail')
 
-def find_first_video_post(subreddit):
-    """Find the first video post in the subreddit."""
-    for post in subreddit.top(limit=3, time_filter='day'):
+def find_video_posts(subreddit, desired_video_count=4):
+    """
+    Find video posts in the subreddit.
+    
+    Args:
+        subreddit: The subreddit to search
+        desired_video_count: How many video posts we want to find
+        
+    Returns:
+        list: List of video posts found
+    """
+    video_posts = []
+    for post in subreddit.top(limit=20, time_filter='day'):  # Increased limit to ensure we find enough video posts
         if any(platform in post.url for platform in ["twitch.tv", "youtube.com", "kick.com"]):
+            video_posts.append(post)
             logging.info(f"Found a video post:")
             logging.info(f"Title: {post.title}")
             logging.info(f"URL: {post.url}")
-            return post
-    return None
+            if len(video_posts) >= desired_video_count:
+                break
+    return video_posts
 
 def get_mirror_link(post):
     """
@@ -75,10 +87,6 @@ def download_video(url, output_path):
     except Exception as e:
         logging.error(f"Failed to download the video: {e}")
         raise
-        
-    except Exception as e:
-        logging.error(f"Failed to download the video: {e}")
-        raise
 
 def initialize_blob_service(connection_string):
     """Initialize the Blob Service Client."""
@@ -101,7 +109,6 @@ def upload_to_blob(container_client, file_path, blob_name):
         logging.error(f"Failed to upload file to blob storage: {e}")
         raise
 
-
 def sanitize_title(title):
     """
     Sanitize the title for use as a filename.
@@ -116,7 +123,6 @@ def sanitize_title(title):
     invalid_chars = '<>:"/\\|?*'
     for char in invalid_chars:
         title = title.replace(char, '')
-    
     return title.strip()
 
 def main(req: func.HttpRequest) -> func.HttpResponse:
@@ -127,15 +133,25 @@ def main(req: func.HttpRequest) -> func.HttpResponse:
         return func.HttpResponse("Blob service initialization failed.", status_code=500)
 
     inbound_container_client = get_container_client(blob_service_client, inbound_container_name)
+    
+    # Find top 4 video posts
+    posts = find_video_posts(subreddit, desired_video_count=4)
+    if not posts:
+        return func.HttpResponse("No video posts found.", status_code=404)
+    
+    results = []
+    success_count = 0
+    
+    with tempfile.TemporaryDirectory() as temp_dir:
+        for index, post in enumerate(posts):
+            try:
+                mirror_url = get_mirror_link(post)
+                if not mirror_url:
+                    logging.warning(f"No mirror found for post: {post.title}")
+                    continue
 
-    post = find_first_video_post(subreddit)
-    mirror_url = get_mirror_link(post)
-    if mirror_url:
-        logging.info(f"Found mirror URL: {mirror_url}")
-        try:
-            with tempfile.TemporaryDirectory() as temp_dir:
-                video_file_path = os.path.join(temp_dir, "video.mp4")
-
+                video_file_path = os.path.join(temp_dir, f"video_{index}.mp4")
+                
                 # Download the video
                 download_video(mirror_url, video_file_path)
 
@@ -145,13 +161,37 @@ def main(req: func.HttpRequest) -> func.HttpResponse:
 
                 # Upload the video to Azure Blob Storage
                 upload_to_blob(inbound_container_client, video_file_path, blob_name)
+                
+                success_count += 1
+                results.append({
+                    "title": post.title,
+                    "url": post.url,
+                    "blob_name": blob_name,
+                    "status": "success"
+                })
 
-            return func.HttpResponse(
-                f"Video downloaded and uploaded successfully:\nTitle: {post.title}\nURL: {post.url}\nBlob Name: {blob_name}",
-                status_code=200
-            )
-        except Exception as e:
-            logging.error(f"An error occurred: {e}")
-            return func.HttpResponse("An error occurred during video processing.", status_code=500)
-    else:
-        return func.HttpResponse("No video posts found.", status_code=404)
+            except Exception as e:
+                logging.error(f"Error processing post '{post.title}': {e}")
+                results.append({
+                    "title": post.title,
+                    "url": post.url,
+                    "status": "failed",
+                    "error": str(e)
+                })
+
+    # Prepare response message
+    response_message = f"Processed {len(posts)} posts. Successfully downloaded and uploaded {success_count} videos.\n\n"
+    for result in results:
+        response_message += f"Title: {result['title']}\n"
+        response_message += f"URL: {result['url']}\n"
+        response_message += f"Status: {result['status']}\n"
+        if result['status'] == 'success':
+            response_message += f"Blob Name: {result['blob_name']}\n"
+        else:
+            response_message += f"Error: {result['error']}\n"
+        response_message += "\n"
+
+    return func.HttpResponse(
+        response_message,
+        status_code=200 if success_count > 0 else 500
+    )
