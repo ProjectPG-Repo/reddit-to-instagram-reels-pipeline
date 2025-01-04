@@ -596,3 +596,8 @@ def main(req: func.HttpRequest) -> func.HttpResponse:
     finally:
         # Cleanup the temporary directory
         shutil.rmtree(temp_dir, ignore_errors=True)
+    
+    return func.HttpResponse(
+        f"Video Processed",
+        status_code=200
+    )
