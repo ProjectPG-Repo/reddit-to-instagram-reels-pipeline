@@ -271,6 +271,12 @@ def generate_caption(video_title: str, srt_contents: str, client, openai_deploym
     except Exception as e:
         logging.error(f"Error generating caption: {e}")
         raise e
+    
+def remove_zero_width_emojis(text):
+    # Match entire emoji clusters using a regex with zero-width joiners
+    pattern = regex.compile(r'\X', re.UNICODE)
+    # Remove clusters that contain a zero-width joiner
+    return ''.join(cluster for cluster in pattern.findall(text) if '\u200D' not in cluster)
 
 def resize_and_overlay_video(input_video_path, output_video_path, srt_path, font_path, emoji_font_path, font_size, text_color, logo_font_path, generated_caption="", caption_font_size=None):
     if not os.path.exists(srt_path):
@@ -403,6 +409,7 @@ def resize_and_overlay_video(input_video_path, output_video_path, srt_path, font
                         # Set a much larger base caption font size
             caption_font_size = caption_font_size or 100  # Changed from font_size * 5 to fixed large size
             generated_caption = generated_caption.upper()
+            generated_caption = remove_zero_width_emojis(generated_caption)
             # Move caption higher up - adjust these values to move it further up or down
             caption_margin_from_top = int(y_offset * 0.45)  
             caption_y_position = caption_margin_from_top
