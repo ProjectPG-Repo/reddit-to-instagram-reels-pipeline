@@ -198,6 +198,14 @@ def group_blobs_by_folder(blobs_list):
         blob_folders[folder_name].append(blob)
     return blob_folders
 
+def delete_blob(container_client, image_blob_name):
+    try:
+        blob_client = container_client.get_blob_client(image_blob_name)
+        blob_client.delete_blob()
+        logging.info(f"Blob {image_blob_name} deleted successfully.")
+    except Exception as e:
+        logging.error(f"Failed to delete blob {image_blob_name}: {e}")
+
 # OpenAI functions
 def sanitize_txt_openai(srt: str) -> str:
     """Sanitize sensitive terms in text."""
@@ -591,6 +599,8 @@ def main(req: func.HttpRequest) -> func.HttpResponse:
     finally:
         # Cleanup the temporary directory
         shutil.rmtree(temp_dir, ignore_errors=True)
+        # Call the blob deletion function
+        delete_blob(inbound_container_client, image_blob.name)
     
     return func.HttpResponse(
         f"Video Processed",
