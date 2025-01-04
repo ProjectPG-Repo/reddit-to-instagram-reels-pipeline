@@ -31,6 +31,10 @@ def find_video_posts(subreddit, desired_video_count=4):
     """
     video_posts = []
     for post in subreddit.top(limit=20, time_filter='day'):  # Increased limit to ensure we find enough video posts
+        # ignore NSFW post
+        if post.over_18:
+            logging.info(f"Skipping NSFW post: {post.title}")
+            continue
         if any(platform in post.url for platform in ["twitch.tv", "youtube.com", "kick.com"]):
             video_posts.append(post)
             logging.info(f"Found a video post:")
