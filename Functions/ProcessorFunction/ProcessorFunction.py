@@ -542,7 +542,7 @@ def main(req: func.HttpRequest) -> func.HttpResponse:
         os.makedirs(os.path.dirname(logo_font_path), exist_ok=True)
 
         # Download input video blob with retries
-        if not download_blob_with_retries(image_blob, input_file_path):
+        if not download_blob(inbound_container_client, input_blob_name, input_file_path):
             logging.error("Blob download failed. Aborting processing.")
             return
         
