@@ -512,11 +512,6 @@ def main(req: func.HttpRequest) -> func.HttpResponse:
         # Filter out non-image files
         image_blobs = [blob for blob in blob_folders[selected_folder] if blob.name.lower().endswith((".mp4"))]
 
-        # Ensure exactly one image file is present
-        if len(image_blobs) != 1:
-            logging.error(f"Expected exactly one image in the folder '{selected_folder}', but found {len(image_blobs)}.")
-            return
-
         image_blob = image_blobs[0]
 
         # Get the name of the uploaded blob
