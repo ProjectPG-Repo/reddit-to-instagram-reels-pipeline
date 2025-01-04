@@ -198,13 +198,13 @@ def group_blobs_by_folder(blobs_list):
         blob_folders[folder_name].append(blob)
     return blob_folders
 
-def delete_blob(container_client, image_blob_name):
+def delete_blob(container_client, video_blob_name):
     try:
-        blob_client = container_client.get_blob_client(image_blob_name)
+        blob_client = container_client.get_blob_client(video_blob_name)
         blob_client.delete_blob()
-        logging.info(f"Blob {image_blob_name} deleted successfully.")
+        logging.info(f"Blob {video_blob_name} deleted successfully.")
     except Exception as e:
-        logging.error(f"Failed to delete blob {image_blob_name}: {e}")
+        logging.error(f"Failed to delete blob {video_blob_name}: {e}")
 
 # OpenAI functions
 def sanitize_txt_openai(srt: str) -> str:
@@ -518,12 +518,12 @@ def main(req: func.HttpRequest) -> func.HttpResponse:
         selected_folder = random.choice(list(blob_folders.keys()))
         
         # Filter out non-image files
-        image_blobs = [blob for blob in blob_folders[selected_folder] if blob.name.lower().endswith((".mp4"))]
+        video_blobs = [blob for blob in blob_folders[selected_folder] if blob.name.lower().endswith((".mp4"))]
 
-        image_blob = image_blobs[0]
+        video_blob = video_blobs[0]
 
         # Get the name of the uploaded blob
-        input_blob_name = image_blob.name
+        input_blob_name = video_blob.name
         if not input_blob_name.lower().endswith('.mp4'):
             logging.info(f"Skipping non-MP4 file: {input_blob_name}")
             return
@@ -585,7 +585,7 @@ def main(req: func.HttpRequest) -> func.HttpResponse:
             # Upload the processed video to the outbound container
             with open(processed_video_path, 'rb') as output_file:
                 outbound_container_client.upload_blob(
-                    name=f'{os.path.basename(image_blob.name)}', 
+                    name=f'{os.path.basename(video_blob.name)}', 
                     data=output_file
                 )
             logging.info(f"Successfully processed and uploaded: processed_{input_blob_name}")
@@ -600,7 +600,7 @@ def main(req: func.HttpRequest) -> func.HttpResponse:
         # Cleanup the temporary directory
         shutil.rmtree(temp_dir, ignore_errors=True)
         # Call the blob deletion function
-        delete_blob(inbound_container_client, image_blob.name)
+        delete_blob(inbound_container_client, video_blob.name)
     
     return func.HttpResponse(
         f"Video Processed",
