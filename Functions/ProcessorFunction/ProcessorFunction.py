@@ -543,14 +543,8 @@ def main(req: func.HttpRequest) -> func.HttpResponse:
 
         # Corrected version
         logging.info(f"Downloading video {input_blob_name} to: {input_file_path}")
-        download_successful = download_blob(inbound_container_client, input_blob_name, input_file_path)
-        if download_successful:
-            logging.info("Blob downloaded successfully.")
-        else:
-            logging.error("Blob download failed. Aborting processing.")
-            return
+        download_blob(inbound_container_client, input_blob_name, input_file_path)
 
-        
         # Download font blob to tmp
         logging.info(f"Downloading font {font_blob_name} to: {font_path}")
         download_blob(font_container_client, font_blob_name, font_path)
