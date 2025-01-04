@@ -541,10 +541,15 @@ def main(req: func.HttpRequest) -> func.HttpResponse:
         os.makedirs(os.path.dirname(emoji_font_path), exist_ok=True)
         os.makedirs(os.path.dirname(logo_font_path), exist_ok=True)
 
-        # Download input video blob with retries
-        if not download_blob(inbound_container_client, input_blob_name, input_file_path):
+        # Corrected version
+        logging.info(f"Downloading video {input_blob_name} to: {input_file_path}")
+        download_successful = download_blob(inbound_container_client, input_blob_name, input_file_path)
+        if download_successful:
+            logging.info("Blob downloaded successfully.")
+        else:
             logging.error("Blob download failed. Aborting processing.")
             return
+
         
         # Download font blob to tmp
         logging.info(f"Downloading font {font_blob_name} to: {font_path}")
