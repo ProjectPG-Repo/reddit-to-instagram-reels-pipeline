@@ -9,6 +9,7 @@ import traceback
 import uuid
 from datetime import timedelta
 import random
+import regex
 
 # Third-party libraries
 import moviepy.editor as mp
