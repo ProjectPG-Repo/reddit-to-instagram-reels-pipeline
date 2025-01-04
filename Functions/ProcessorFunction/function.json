@@ -3,11 +3,16 @@
     "entryPoint": "main",
     "bindings": [
         {
-            "name": "blob",
-            "type": "blobTrigger",
+            "authLevel": "function",
+            "type": "httpTrigger",
             "direction": "in",
-            "path": "inbound/{name}",
-            "connection": "AzureWebJobsStorage"
+            "name": "req",
+            "methods": ["get", "post"]
+        },
+        {
+            "type": "http",
+            "direction": "out",
+            "name": "$return"
         }
     ]
 }
