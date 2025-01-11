@@ -288,7 +288,7 @@ def resize_and_overlay_video(input_video_path, output_video_path, srt_path, font
         max_width = video_size[0] - 100 if is_caption else video_size[0] - 80
         font_size = initial_font_size
         emoji_scale_factor = 0.85
-        img_height = 350 if is_caption else 180
+        img_height = 380 if is_caption else 180
 
         while True:
             font = ImageFont.truetype(font_path, font_size)
