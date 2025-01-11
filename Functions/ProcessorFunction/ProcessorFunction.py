@@ -411,6 +411,7 @@ def resize_and_overlay_video(input_video_path, output_video_path, srt_path, font
             caption_font_size = caption_font_size or 100  # Changed from font_size * 5 to fixed large size
             generated_caption = generated_caption.upper()
             generated_caption = remove_zero_width_emojis(generated_caption)
+            generated_caption = generated_caption.replace('\uFE0F', '')
             # Move caption higher up - adjust these values to move it further up or down
             caption_margin_from_top = int(y_offset * 0.45)  
             caption_y_position = caption_margin_from_top
