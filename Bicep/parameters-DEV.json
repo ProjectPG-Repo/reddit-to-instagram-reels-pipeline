@@ -29,6 +29,9 @@
     "logoBlobStorageName": {
       "value": "logo"
     },
+    "defaultHashtags": {
+      "value": "#LivestreamFail #StreamerDrama #EpicFails #GamingFails #TwitchMoments #ViralClips #StreamerFails #InternetDrama"
+    },
     "appSettings": {
       "value": [
         {
