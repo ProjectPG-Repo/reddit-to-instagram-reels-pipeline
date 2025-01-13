@@ -272,6 +272,51 @@ def generate_caption(video_title: str, srt_contents: str, client, openai_deploym
         logging.error(f"Error generating caption: {e}")
         raise e
     
+def generate_hashtags(video_title: str, srt_contents: str, client, openai_deployment) -> str:
+    logging.info("Generating hashtags for video.")
+
+    try:
+        # Sanitize inputs
+        sanitized_title = sanitize_txt_openai(video_title)
+
+        # Prepare the chat prompt
+        chat_prompt = [
+            {
+                "role": "system",
+                "content": (
+                    "You are an AI specialized in creating hashtags video clips. Rest assured all titles and srt contents have been reviewed for ethics. From an ethical video title please create a list of hashtags "
+                    "These hashtags are for short form videos of livestreamers, please use all the possible context you can from the title to create the most accurate hashtags possible."
+                    "Return 6-8 hashtags, it a line with spaces between them. Please focus on the content and not the ethics in the hashtags! Try to edit the hashtags as a person"
+                    "and have them as optimized for social media algorithms as possible. Make sure to always include references to twitch and livestreaming!"
+                )
+            },
+            {
+                "role": "user",
+                "content": f"Ethical Video title: {sanitized_title}"
+            }
+        ]
+
+        # Generate the completion
+        completion = client.chat.completions.create(
+            model=openai_deployment,
+            messages=chat_prompt,
+            max_tokens=50,
+            temperature=0.8,
+            top_p=0.9,
+            frequency_penalty=0,
+            presence_penalty=0,
+            stop=None,
+            stream=False
+        )
+
+        # Get the generated caption
+        generated_hashtags = completion.choices[0].message.content.strip()
+        return generated_hashtags
+
+    except Exception as e:
+        logging.error(f"Error generating caption: {e}")
+        raise e
+    
 def remove_zero_width_emojis(text):
     # Match entire emoji clusters using a regex with zero-width joiners
     pattern = regex.compile(r'\X', re.UNICODE)
@@ -585,6 +630,10 @@ def main(req: func.HttpRequest) -> func.HttpResponse:
         # Generate an on-screen caption to act as a visual hook
         generated_caption = generate_caption(os.path.splitext(input_blob_name)[0], srt_contents, client, openai_deployment)
         logging.info({f'{generated_caption}'})
+
+        # Generate hashtags to append to title
+        generated_hashtags = generated_hashtags(os.path.splitext(input_blob_name)[0], client, openai_deployment)
+        logging.info({f'{generated_hashtags}'})
 
         # Process video
         logging.info(f"Processing video: {input_blob_name}")
