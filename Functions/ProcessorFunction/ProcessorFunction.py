@@ -632,7 +632,7 @@ def main(req: func.HttpRequest) -> func.HttpResponse:
         logging.info({f'{generated_caption}'})
 
         # Generate hashtags to append to title
-        generated_hashtags = generated_hashtags(os.path.splitext(input_blob_name)[0], client, openai_deployment)
+        generated_hashtags = generate_hashtags(os.path.splitext(input_blob_name)[0], client, openai_deployment)
         logging.info({f'{generated_hashtags}'})
 
         # Process video
