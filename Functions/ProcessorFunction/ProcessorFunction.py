@@ -314,8 +314,9 @@ def generate_hashtags(video_title: str, client, openai_deployment) -> str:
         return generated_hashtags
 
     except Exception as e:
-        logging.error(f"Error generating caption: {e}")
-        raise e
+        logging.error(f"Error generating caption: {e} Reverting to default hashtags")
+        generated_hashtags = os.getenv('defaultHashtags')
+        return generated_hashtags
     
 def remove_zero_width_emojis(text):
     # Match entire emoji clusters using a regex with zero-width joiners
