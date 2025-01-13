@@ -224,7 +224,6 @@ def sanitize_txt_openai(srt: str) -> str:
     return sanitized_txt
 
 def generate_caption(video_title: str, srt_contents: str, client, openai_deployment) -> str:
-    import logging
     logging.info("Generating caption for video.")
 
     try:
