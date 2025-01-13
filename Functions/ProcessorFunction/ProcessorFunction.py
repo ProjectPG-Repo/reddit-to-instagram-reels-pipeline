@@ -315,7 +315,7 @@ def generate_hashtags(video_title: str, client, openai_deployment) -> str:
 
     except Exception as e:
         logging.error(f"Error generating caption: {e} Reverting to default hashtags")
-        generated_hashtags = os.getenv('defaultHashTags')
+        generated_hashtags = os.getenv('defaultHashtags')
         return generated_hashtags
     
 def remove_zero_width_emojis(text):
