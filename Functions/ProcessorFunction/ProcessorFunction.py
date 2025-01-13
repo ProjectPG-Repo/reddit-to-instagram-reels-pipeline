@@ -272,7 +272,7 @@ def generate_caption(video_title: str, srt_contents: str, client, openai_deploym
         logging.error(f"Error generating caption: {e}")
         raise e
     
-def generate_hashtags(video_title: str, srt_contents: str, client, openai_deployment) -> str:
+def generate_hashtags(video_title: str, client, openai_deployment) -> str:
     logging.info("Generating hashtags for video.")
 
     try:
