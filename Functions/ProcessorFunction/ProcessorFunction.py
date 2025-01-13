@@ -635,6 +635,28 @@ def main(req: func.HttpRequest) -> func.HttpResponse:
         generated_hashtags = generate_hashtags(os.path.splitext(input_blob_name)[0], client, openai_deployment)
         logging.info({f'{generated_hashtags}'})
 
+        # write the generated hashtags to a txt blob in the outbound container with the name input_blob_name)[0].txt
+        # Logic to write the generated hashtags to a txt blob in the outbound container
+        try:
+            # Define the blob name based on the input video file name
+            hashtags_blob_name = f"{os.path.splitext(input_blob_name)[0]}.txt"
+
+            # Create a temporary file to store the hashtags
+            hashtags_file_path = os.path.join(temp_dir, hashtags_blob_name)
+            with open(hashtags_file_path, 'w', encoding='utf-8') as hashtags_file:
+                hashtags_file.write(generated_hashtags)
+
+            # Upload the hashtags file to the outbound container
+            with open(hashtags_file_path, 'rb') as hashtags_file:
+                outbound_container_client.upload_blob(
+                    name=hashtags_blob_name,
+                    data=hashtags_file
+                )
+            logging.info(f"Successfully saved hashtags to blob: {hashtags_blob_name}")
+        except Exception as e:
+            logging.error(f"Error saving hashtags blob: {e}")
+            return
+
         # Process video
         logging.info(f"Processing video: {input_blob_name}")
         processed_video_path = resize_and_overlay_video(input_file_path, output_file_path, output_srt_path, font_path, emoji_font_path, font_size, text_color, logo_font_path, generated_caption)
