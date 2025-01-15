@@ -34,6 +34,9 @@ jobs:
           --template-file Bicep/main.bicep \
           --parameters @Bicep/parameters-PROD.json \
           --parameters keyReferences="[
+                  {\"name\": \"RedditClientId\", \"value\": \"${{ secrets.REDDIT_CLIENT_ID }}\"},
+                  {\"name\": \"RedditClientSecret\", \"value\": \"${{ secrets.REDDIT_CLIENT_SECRET }}\"},
+                  {\"name\": \"RedditUser\", \"value\": \"${{ secrets.REDDIT_USER_AGENT }}\"},
                   {\"name\": \"SpeechServiceRegion\", \"value\": \"${{ secrets.SPEECH_SERVICE_REGION }}\"},
                   {\"name\": \"AzureSpeechServiceKey\", \"value\": \"${{ secrets.AZURE_SPEECH_KEY }}\"},
                   {\"name\": \"OpenAIEndPoint\", \"value\": \"${{ secrets.OPENAI_ENDPOINT }}\"},
