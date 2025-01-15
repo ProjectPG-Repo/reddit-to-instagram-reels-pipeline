@@ -30,7 +30,7 @@ def upload_instagram_reel(access_token, instagram_account_id, video_url, caption
     }
     
     # Polling configuration
-    max_wait_time = 180  # seconds
+    max_wait_time = 500  # seconds
     interval = 5  # seconds
     elapsed_time = 0
 
