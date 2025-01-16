@@ -272,6 +272,7 @@ def generate_caption(video_title: str, srt_contents: str, client, openai_deploym
         logging.error(f"Error generating caption: {e}")
         raise e
     
+'''
 def generate_hashtags(video_title: str, client, openai_deployment) -> str:
     logging.info("Generating hashtags for video.")
 
@@ -317,6 +318,8 @@ def generate_hashtags(video_title: str, client, openai_deployment) -> str:
         logging.error(f"Error generating caption: {e} Reverting to default hashtags")
         generated_hashtags = os.getenv('defaultHashtags')
         return generated_hashtags
+
+'''
     
 def remove_zero_width_emojis(text):
     # Match entire emoji clusters using a regex with zero-width joiners
@@ -631,10 +634,11 @@ def main(req: func.HttpRequest) -> func.HttpResponse:
         # Generate an on-screen caption to act as a visual hook
         generated_caption = generate_caption(os.path.splitext(input_blob_name)[0], srt_contents, client, openai_deployment)
         logging.info({f'{generated_caption}'})
-
+        '''
         # Generate hashtags to append to title
         generated_hashtags = generate_hashtags(os.path.splitext(input_blob_name)[0], client, openai_deployment)
         logging.info({f'{generated_hashtags}'})
+        
 
         # write the generated hashtags to a txt blob in the outbound container with the name input_blob_name)[0].txt
         # Logic to write the generated hashtags to a txt blob in the outbound container
@@ -657,7 +661,7 @@ def main(req: func.HttpRequest) -> func.HttpResponse:
         except Exception as e:
             logging.error(f"Error saving hashtags blob: {e}")
             return
-
+        '''
         # Process video
         logging.info(f"Processing video: {input_blob_name}")
         processed_video_path = resize_and_overlay_video(input_file_path, output_file_path, output_srt_path, font_path, emoji_font_path, font_size, text_color, logo_font_path, generated_caption)
