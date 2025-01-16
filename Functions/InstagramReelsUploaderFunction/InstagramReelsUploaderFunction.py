@@ -141,23 +141,15 @@ def main(blob: func.InputStream):
     generated_hashtags = generate_hashtags(blob.name.split('/')[-1], client, openai_deployment)
     logging.info({f'{generated_hashtags}'})
 
-    tags = os.getenv('defaultHashtags', '').split()
 
-    if tags:
-        # Randomly select 10 tags
-        selected_tags = random.sample(tags, min(10, len(tags)))  # Ensure we don't sample more than available
-        selected_tags_string = ' '.join(selected_tags)
+    # Construct caption
+    caption_base = f"{blob_name_to_caption} {generated_hashtags}"
         
-        # Construct caption
-        caption_base = f"{blob_name_to_caption} {selected_tags_string}"
-        
-        # Ensure the caption does not exceed Instagram's character limit
-        if len(caption_base) > 2200:
-            caption = caption_base[:2196] + "..."  # Truncate and append ellipsis
-        else:
-            caption = caption_base
+     # Ensure the caption does not exceed Instagram's character limit
+    if len(caption_base) > 2200:
+        caption = caption_base[:2196] + "..."  # Truncate and append ellipsis
     else:
-        caption = f"{blob_name_to_caption} #instagram #reels"  # Fallback if no tags are available
+        caption = caption_base
     
     # Log the caption for debugging
     logging.info(f"Generated caption: {caption}")
