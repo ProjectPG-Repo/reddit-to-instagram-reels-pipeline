@@ -129,19 +129,20 @@ def sanitize_title(title):
         title = title.replace(char, '')
     return title.strip()
 
-def main(req: func.HttpRequest) -> func.HttpResponse:
+def main(fetcherFunctionTimer: func.TimerRequest) -> None:
     # Initialize Blob Service Client
     blob_service_client = initialize_blob_service(storage_connection_string)
     if not blob_service_client:
         logging.error("Failed to initialize blob service.")
-        return func.HttpResponse("Blob service initialization failed.", status_code=500)
+        return
 
     inbound_container_client = get_container_client(blob_service_client, inbound_container_name)
     
     # Find top 3 video posts
     posts = find_video_posts(subreddit, desired_video_count=3)
     if not posts:
-        return func.HttpResponse("No video posts found.", status_code=404)
+        logging.warning("No video posts found.")
+        return
     
     results = []
     success_count = 0
@@ -183,19 +184,7 @@ def main(req: func.HttpRequest) -> func.HttpResponse:
                     "error": str(e)
                 })
 
-    # Prepare response message
-    response_message = f"Processed {len(posts)} posts. Successfully downloaded and uploaded {success_count} videos.\n\n"
+    # Log results
+    logging.info("Processed %d posts. Successfully downloaded and uploaded %d videos.", len(posts), success_count)
     for result in results:
-        response_message += f"Title: {result['title']}\n"
-        response_message += f"URL: {result['url']}\n"
-        response_message += f"Status: {result['status']}\n"
-        if result['status'] == 'success':
-            response_message += f"Blob Name: {result['blob_name']}\n"
-        else:
-            response_message += f"Error: {result['error']}\n"
-        response_message += "\n"
-
-    return func.HttpResponse(
-        response_message,
-        status_code=200 if success_count > 0 else 500
-    )
+        logging.info("Result: %s", result)
