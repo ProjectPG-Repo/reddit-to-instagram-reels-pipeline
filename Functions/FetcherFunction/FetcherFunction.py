@@ -138,8 +138,8 @@ def main(req: func.HttpRequest) -> func.HttpResponse:
 
     inbound_container_client = get_container_client(blob_service_client, inbound_container_name)
     
-    # Find top 4 video posts
-    posts = find_video_posts(subreddit, desired_video_count=4)
+    # Find top 3 video posts
+    posts = find_video_posts(subreddit, desired_video_count=3)
     if not posts:
         return func.HttpResponse("No video posts found.", status_code=404)
     
