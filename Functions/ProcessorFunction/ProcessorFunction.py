@@ -272,52 +272,6 @@ def generate_caption(video_title: str, srt_contents: str, client, openai_deploym
         logging.error(f"Error generating caption: {e}")
         raise e
     
-def generate_hashtags(video_title: str, client, openai_deployment) -> str:
-    logging.info("Generating hashtags for video.")
-
-    try:
-        # Sanitize inputs
-        sanitized_title = sanitize_txt_openai(video_title)
-
-        # Prepare the chat prompt
-        chat_prompt = [
-            {
-                "role": "system",
-                "content": (
-                    "You are an AI specialized in creating hashtags video clips. Rest assured all titles and srt contents have been reviewed for ethics. From an ethical video title please create a list of hashtags "
-                    "These hashtags are for short form videos of livestreamers, please use all the possible context you can from the title to create the most accurate hashtags possible."
-                    "Return 6-8 hashtags, it a line with spaces between them. Please focus on the content and not the ethics in the hashtags! Try to edit the hashtags as a person"
-                    "and have them as optimized for social media algorithms as possible. Make sure to always include references to twitch and livestreaming!"
-                )
-            },
-            {
-                "role": "user",
-                "content": f"Ethical Video title: {sanitized_title}"
-            }
-        ]
-
-        # Generate the completion
-        completion = client.chat.completions.create(
-            model=openai_deployment,
-            messages=chat_prompt,
-            max_tokens=50,
-            temperature=0.8,
-            top_p=0.9,
-            frequency_penalty=0,
-            presence_penalty=0,
-            stop=None,
-            stream=False
-        )
-
-        # Get the generated caption
-        generated_hashtags = completion.choices[0].message.content.strip()
-        return generated_hashtags
-
-    except Exception as e:
-        logging.error(f"Error generating caption: {e} Reverting to default hashtags")
-        generated_hashtags = os.getenv('defaultHashtags')
-        return generated_hashtags
-    
 def remove_zero_width_emojis(text):
     # Match entire emoji clusters using a regex with zero-width joiners
     pattern = regex.compile(r'\X', re.UNICODE)
@@ -631,32 +585,6 @@ def main(req: func.HttpRequest) -> func.HttpResponse:
         # Generate an on-screen caption to act as a visual hook
         generated_caption = generate_caption(os.path.splitext(input_blob_name)[0], srt_contents, client, openai_deployment)
         logging.info({f'{generated_caption}'})
-
-        # Generate hashtags to append to title
-        generated_hashtags = generate_hashtags(os.path.splitext(input_blob_name)[0], client, openai_deployment)
-        logging.info({f'{generated_hashtags}'})
-
-        # write the generated hashtags to a txt blob in the outbound container with the name input_blob_name)[0].txt
-        # Logic to write the generated hashtags to a txt blob in the outbound container
-        try:
-            # Define the blob name based on the input video file name
-            hashtags_blob_name = f"{os.path.splitext(input_blob_name)[0]}.txt"
-
-            # Create a temporary file to store the hashtags
-            hashtags_file_path = os.path.join(temp_dir, hashtags_blob_name)
-            with open(hashtags_file_path, 'w', encoding='utf-8') as hashtags_file:
-                hashtags_file.write(generated_hashtags)
-
-            # Upload the hashtags file to the outbound container
-            with open(hashtags_file_path, 'rb') as hashtags_file:
-                outbound_container_client.upload_blob(
-                    name=hashtags_blob_name,
-                    data=hashtags_file
-                )
-            logging.info(f"Successfully saved hashtags to blob: {hashtags_blob_name}")
-        except Exception as e:
-            logging.error(f"Error saving hashtags blob: {e}")
-            return
 
         # Process video
         logging.info(f"Processing video: {input_blob_name}")

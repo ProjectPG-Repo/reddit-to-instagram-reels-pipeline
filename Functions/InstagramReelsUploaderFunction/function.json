@@ -1,0 +1,13 @@
+{
+    "scriptFile": "InstagramReelsUploaderFunction.py",
+    "entryPoint": "main",
+    "bindings": [
+        {
+            "name": "blob",
+            "type": "blobTrigger",
+            "direction": "in",
+            "path": "outbound/{name}",
+            "connection": "AzureWebJobsStorage"
+        }
+    ]
+}

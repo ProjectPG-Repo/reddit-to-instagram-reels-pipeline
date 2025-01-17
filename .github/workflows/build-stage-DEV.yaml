@@ -42,7 +42,9 @@ jobs:
                   {\"name\": \"SpeechServiceRegion\", \"value\": \"${{ secrets.SPEECH_SERVICE_REGION }}\"},
                   {\"name\": \"AzureSpeechServiceKey\", \"value\": \"${{ secrets.AZURE_SPEECH_KEY_DEV }}\"},
                   {\"name\": \"OpenAIEndPoint\", \"value\": \"${{ secrets.OPENAI_ENDPOINT_DEV }}\"},
-                  {\"name\": \"OpenAISubscriptionKey\", \"value\": \"${{ secrets.OPENAI_SUBSCRIPTION_KEY_DEV }}\"}
+                  {\"name\": \"OpenAISubscriptionKey\", \"value\": \"${{ secrets.OPENAI_SUBSCRIPTION_KEY_DEV }}\"},
+                  {\"name\": \"InstagramAccessToken\", \"value\": \"${{ secrets.INSTAGRAM_ACCESS_TOKEN_DEV }}\"},
+                  {\"name\": \"InstagramAccountId\", \"value\": \"${{ secrets.INSTAGRAM_ACCOUNT_ID_DEV }}\"}
                 ]"
 
     - name: Install Azure Functions Core Tools
