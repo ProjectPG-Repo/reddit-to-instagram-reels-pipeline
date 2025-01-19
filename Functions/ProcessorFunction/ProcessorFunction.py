@@ -265,7 +265,7 @@ def generate_caption(video_title: str, srt_contents: str, client, openai_deploym
         )
 
         # Get the generated caption
-        generated_caption = completion.choices[0].message.content
+        generated_caption = completion.choices[0].message.content.strip()
         return generated_caption
 
     except Exception as e:
