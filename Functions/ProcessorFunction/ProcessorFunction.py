@@ -484,7 +484,8 @@ def resize_and_overlay_video(input_video_path, output_video_path, srt_path, font
         logging.error(traceback.format_exc())
         return None
 
-def main(processorFunctionTimer: func.TimerRequest) -> None:
+def main(req: func.HttpRequest) -> func.HttpResponse:
+
     font_blob_name = 'Roobert-Bold.otf'
     font_size = 48
     text_color = (255, 235, 59)
@@ -503,28 +504,28 @@ def main(processorFunctionTimer: func.TimerRequest) -> None:
 
         inbound_container_client = get_container_client(blob_service_client, inbound_container_name)
         outbound_container_client = get_container_client(blob_service_client, outbound_container_name)
-        font_container_client = get_container_client(blob_service_client, font_container_name)
+        font_container_client= get_container_client(blob_service_client, font_container_name)
         logo_container_client = get_container_client(blob_service_client, logo_container_name)
 
-        # List all blobs in the inbound container (for the image)
+         # List all blobs in the inbound container (for the image)
         try:
             blobs_list = list_blobs(inbound_container_client)
         except Exception as e:
             logging.error(f"Error listing blobs in the inbound container: {e}")
             return
-
+        
         if not blobs_list:
             logging.info("No blobs found in the inbound container.")
             return
-
+        
         # Group blobs by folder structure and select a random folder
         blob_folders = group_blobs_by_folder(blobs_list)
         if not blob_folders:
             logging.info("No folders found in the inbound container.")
             return
-
+        
         selected_folder = random.choice(list(blob_folders.keys()))
-
+        
         # Filter out non-image files
         video_blobs = [blob for blob in blob_folders[selected_folder] if blob.name.lower().endswith((".mp4"))]
 
@@ -552,6 +553,7 @@ def main(processorFunctionTimer: func.TimerRequest) -> None:
         os.makedirs(os.path.dirname(emoji_font_path), exist_ok=True)
         os.makedirs(os.path.dirname(logo_font_path), exist_ok=True)
 
+        # Corrected version
         logging.info(f"Downloading video {input_blob_name} to: {input_file_path}")
         download_blob(inbound_container_client, input_blob_name, input_file_path)
 
@@ -565,12 +567,13 @@ def main(processorFunctionTimer: func.TimerRequest) -> None:
         # Download the logo blob to tmp
         logging.info(f"Downloading font {logo_blob_name} to: {logo_font_path}")
         download_blob(logo_container_client, logo_blob_name, logo_font_path)
-
+        
         # Create and store SRT file to tmp
         logging.info(f"Starting transcription to create SRT file: {output_srt_path}")
         transcribe_video_to_srt(input_file_path, speech_key, speech_service_region, output_srt_path)
 
-        # Read the contents of the SRT file
+
+       # Read the contents of the SRT file
         srt_contents = ""
         if os.path.exists(output_srt_path):
             with open(output_srt_path, 'r', encoding='utf-8') as srt_file:
@@ -591,7 +594,7 @@ def main(processorFunctionTimer: func.TimerRequest) -> None:
             # Upload the processed video to the outbound container
             with open(processed_video_path, 'rb') as output_file:
                 outbound_container_client.upload_blob(
-                    name=f'{os.path.basename(video_blob.name)}',
+                    name=f'{os.path.basename(video_blob.name)}', 
                     data=output_file
                 )
             logging.info(f"Successfully processed and uploaded: processed_{input_blob_name}")
@@ -607,3 +610,8 @@ def main(processorFunctionTimer: func.TimerRequest) -> None:
         shutil.rmtree(temp_dir, ignore_errors=True)
         # Call the blob deletion function
         delete_blob(inbound_container_client, video_blob.name)
+    
+    return func.HttpResponse(
+        f"Video Processed",
+        status_code=200
+    )
