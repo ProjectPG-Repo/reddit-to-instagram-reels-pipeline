@@ -3,10 +3,16 @@
     "entryPoint": "main",
     "bindings": [
         {
-            "name": "processorFunctionTimer",
-            "type": "timerTrigger",
+            "authLevel": "function",
+            "type": "httpTrigger",
             "direction": "in",
-            "schedule": "0 0 19,23,2 * * *"
+            "name": "req",
+            "methods": ["get", "post"]
+        },
+        {
+            "type": "http",
+            "direction": "out",
+            "name": "$return"
         }
     ]
 }
