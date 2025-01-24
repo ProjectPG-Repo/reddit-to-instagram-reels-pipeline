@@ -528,7 +528,6 @@ def main(blob: func.InputStream) -> None:
         os.makedirs(os.path.dirname(logo_font_path), exist_ok=True)
 
         # Download the inbound blob
-        logging.info(f"Downloading blob {input_blob_name} to: {input_file_path}")
         if not download_blob_with_retries(blob, input_file_path):
             logging.error("Blob download failed. Aborting processing.")
             return
