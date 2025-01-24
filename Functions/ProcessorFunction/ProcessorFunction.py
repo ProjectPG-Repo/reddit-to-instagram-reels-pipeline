@@ -206,6 +206,18 @@ def delete_blob(container_client, video_blob_name):
     except Exception as e:
         logging.error(f"Failed to delete blob {video_blob_name}: {e}")
 
+
+def delete_blob(container_client, blob_name):
+    if not blob_name.startswith("inbound/"):
+        blob_name = f"inbound/{blob_name}"
+    try:
+        blob_client = container_client.get_blob_client(blob_name)
+        blob_client.delete_blob()
+        logging.info(f"Blob {blob_name} deleted successfully.")
+    except Exception as e:
+        logging.error(f"Failed to delete blob {blob_name}: {e}")
+
+
 # OpenAI functions
 def sanitize_txt_openai(srt: str) -> str:
     """Sanitize sensitive terms in text."""
@@ -528,6 +540,7 @@ def main(blob: func.InputStream) -> None:
         os.makedirs(os.path.dirname(logo_font_path), exist_ok=True)
 
         # Download the inbound blob
+        logging.info(f"Downloading blob {input_blob_name} to: {input_file_path}")
         if not download_blob_with_retries(blob, input_file_path):
             logging.error("Blob download failed. Aborting processing.")
             return
@@ -585,5 +598,9 @@ def main(blob: func.InputStream) -> None:
     finally:
         # Cleanup the temporary directory
         shutil.rmtree(temp_dir, ignore_errors=True)
-        # Call the blob deletion function
-        delete_blob(inbound_container_client, blob.name)
+        try:
+            logging.info(f"Deleting blob: {input_blob_name}")
+            inbound_container_client.delete_blob(input_blob_name)
+            logging.info(f"Blob {input_blob_name} successfully deleted.")
+        except Exception as delete_error:
+            logging.error(f"Failed to delete blob {input_blob_name}: {delete_error}")
