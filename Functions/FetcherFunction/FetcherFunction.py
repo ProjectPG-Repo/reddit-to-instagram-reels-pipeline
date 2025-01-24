@@ -18,7 +18,7 @@ reddit = praw.Reddit(
 
 subreddit = reddit.subreddit('livestreamfail')
 
-def find_video_posts(subreddit, desired_video_count=4):
+def find_video_posts(subreddit, desired_video_count):
     """
     Find video posts in the subreddit.
     
@@ -138,8 +138,8 @@ def main(fetcherFunctionTimer: func.TimerRequest) -> None:
 
     inbound_container_client = get_container_client(blob_service_client, inbound_container_name)
     
-    # Find top 3 video posts
-    posts = find_video_posts(subreddit, desired_video_count=3)
+    # Return just the most popular video in the last x hours
+    posts = find_video_posts(subreddit, desired_video_count=1)
     if not posts:
         logging.warning("No video posts found.")
         return
