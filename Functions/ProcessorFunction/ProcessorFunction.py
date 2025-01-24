@@ -198,13 +198,16 @@ def group_blobs_by_folder(blobs_list):
         blob_folders[folder_name].append(blob)
     return blob_folders
 
-def delete_blob(container_client, video_blob_name):
+def delete_blob(blob):
+    """Delete a blob."""
     try:
-        blob_client = container_client.get_blob_client(video_blob_name)
-        blob_client.delete_blob()
-        logging.info(f"Blob {video_blob_name} deleted successfully.")
+        blob.delete_blob()
+        logging.info("Blob deleted successfully.")
+        return True
     except Exception as e:
-        logging.error(f"Failed to delete blob {video_blob_name}: {e}")
+        logging.error(f"Failed to delete blob: {e}")
+        return False
+
 
 # OpenAI functions
 def sanitize_txt_openai(srt: str) -> str:
@@ -500,7 +503,6 @@ def main(blob: func.InputStream):
             logging.error("Failed to initialize blob service.")
             return
 
-        inbound_container_client = get_container_client(blob_service_client, inbound_container_name)
         outbound_container_client = get_container_client(blob_service_client, outbound_container_name)
         font_container_client = get_container_client(blob_service_client, font_container_name)
         logo_container_client = get_container_client(blob_service_client, logo_container_name)
@@ -528,7 +530,9 @@ def main(blob: func.InputStream):
         os.makedirs(os.path.dirname(logo_font_path), exist_ok=True)
 
         logging.info(f"Downloading video {input_blob_name} to: {input_file_path}")
-        download_blob(inbound_container_client, input_blob_name, input_file_path)
+        if not download_blob_with_retries(blob, input_file_path):
+            logging.error("Blob download failed. Aborting processing.")
+            return
 
         # Download font blob to tmp
         logging.info(f"Downloading font {font_blob_name} to: {font_path}")
@@ -581,4 +585,4 @@ def main(blob: func.InputStream):
         # Cleanup the temporary directory
         shutil.rmtree(temp_dir, ignore_errors=True)
         # Call the blob deletion function
-        delete_blob(inbound_container_client, blob.name)
+        delete_blob(blob)
