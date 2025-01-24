@@ -148,8 +148,7 @@ def download_blob_with_retries(blob, file_path, retries=3, delay=5):
     while attempt < retries:
         try:
             with open(file_path, 'wb') as file:
-                blob_data = blob.download_blob().readall()
-                file.write(blob_data)
+                file.write(blob.read())
             logging.info("Blob downloaded successfully.")
             return True
         except Exception as e:
