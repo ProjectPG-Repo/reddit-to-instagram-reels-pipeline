@@ -200,23 +200,13 @@ def group_blobs_by_folder(blobs_list):
 
 def delete_blob(container_client, video_blob_name):
     try:
-        blob_client = container_client.get_blob_client(video_blob_name)
+        # Remove only the "inbound/" prefix if it exists
+        cleaned_blob_name = video_blob_name[len("inbound/"):] if video_blob_name.startswith("inbound/") else video_blob_name
+        blob_client = container_client.get_blob_client(cleaned_blob_name)
         blob_client.delete_blob()
-        logging.info(f"Blob {video_blob_name} deleted successfully.")
+        logging.info(f"Blob {cleaned_blob_name} deleted successfully.")
     except Exception as e:
         logging.error(f"Failed to delete blob {video_blob_name}: {e}")
-
-
-def delete_blob(container_client, blob_name):
-    if not blob_name.startswith("inbound/"):
-        blob_name = f"inbound/{blob_name}"
-    try:
-        blob_client = container_client.get_blob_client(blob_name)
-        blob_client.delete_blob()
-        logging.info(f"Blob {blob_name} deleted successfully.")
-    except Exception as e:
-        logging.error(f"Failed to delete blob {blob_name}: {e}")
-
 
 # OpenAI functions
 def sanitize_txt_openai(srt: str) -> str:
@@ -598,9 +588,5 @@ def main(blob: func.InputStream) -> None:
     finally:
         # Cleanup the temporary directory
         shutil.rmtree(temp_dir, ignore_errors=True)
-        try:
-            logging.info(f"Deleting blob: {input_blob_name}")
-            inbound_container_client.delete_blob(input_blob_name)
-            logging.info(f"Blob {input_blob_name} successfully deleted.")
-        except Exception as delete_error:
-            logging.error(f"Failed to delete blob {input_blob_name}: {delete_error}")
+        # Call the blob deletion function
+        delete_blob(inbound_container_client, input_blob_name)
