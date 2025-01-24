@@ -484,9 +484,14 @@ def resize_and_overlay_video(input_video_path, output_video_path, srt_path, font
         logging.error(traceback.format_exc())
         return None
 
-def main(blobTrigger: func.InputStream):
-    logging.info(f"Processing blob: {blobTrigger.name}, Size: {blobTrigger.length} bytes")
+def main(blob: func.InputStream) -> None:
+    font_blob_name = 'Roobert-Bold.otf'
+    font_size = 48
+    text_color = (255, 235, 59)
+    emoji_font_blob_name = 'seguiemj.ttf'
+    logo_blob_name = 'trans-logo.png'
 
+    # Generate a unique temporary directory for this execution
     temp_dir = tempfile.mkdtemp(prefix=f"video_processing_{uuid.uuid4().hex}_")
 
     try:
@@ -501,76 +506,86 @@ def main(blobTrigger: func.InputStream):
         font_container_client = get_container_client(blob_service_client, font_container_name)
         logo_container_client = get_container_client(blob_service_client, logo_container_name)
 
-        # Define paths for input and output files + SRT file
-        input_blob_name = blobTrigger.name
-        input_file_path = os.path.join(temp_dir, input_blob_name)
-        output_file_path = os.path.join(temp_dir, f"processed_{os.path.basename(input_blob_name)}")
-        output_srt_path = os.path.join(temp_dir, f"subtitles_{os.path.splitext(input_blob_name)[0]}.srt")
-        font_path = os.path.join(temp_dir, "Roobert-Bold.otf")
-        emoji_font_path = os.path.join(temp_dir, "seguiemj.ttf")
-        logo_font_path = os.path.join(temp_dir, "trans-logo.png")
-
-        # Ensure directories exist
-        os.makedirs(temp_dir, exist_ok=True)
-
-        # Save the triggering blob locally
-        with open(input_file_path, "wb") as video_file:
-            video_file.write(blobTrigger.read())
-
-        logging.info(f"Video blob saved to: {input_file_path}")
-
-        # Download font and logo assets
-        logging.info("Downloading required assets...")
-        download_blob(font_container_client, "Roobert-Bold.otf", font_path)
-        download_blob(font_container_client, "seguiemj.ttf", emoji_font_path)
-        download_blob(logo_container_client, "trans-logo.png", logo_font_path)
-
-        # Transcribe video
-        logging.info(f"Transcribing video to SRT: {input_file_path}")
-        transcribe_video_to_srt(input_file_path, speech_key, speech_service_region, output_srt_path)
-
-        # Read SRT file contents
-        srt_contents = ""
-        if os.path.exists(output_srt_path):
-            with open(output_srt_path, "r", encoding="utf-8") as srt_file:
-                srt_contents = srt_file.read()
-        else:
-            logging.error(f"SRT file not found at: {output_srt_path}")
+        # Get the name of the uploaded blob
+        input_blob_name = blob.name
+        if not input_blob_name.lower().endswith('.mp4'):
+            logging.info(f"Skipping non-MP4 file: {input_blob_name}")
             return
 
-        # Generate caption
-        video_title = os.path.splitext(os.path.basename(input_blob_name))[0]
-        generated_caption = generate_caption(video_title, srt_contents, client, openai_deployment)
+        # Define paths for input and output files + SRT file
+        input_file_path = os.path.join(temp_dir, input_blob_name)
+        output_file_path = os.path.join(temp_dir, f'processed_{input_blob_name}')
+        output_srt_path = os.path.join(temp_dir, f"subtitles_{os.path.splitext(input_blob_name)[0]}.srt")
+        font_path = os.path.join(temp_dir, font_blob_name)
+        emoji_font_path = os.path.join(temp_dir, emoji_font_blob_name)
+        logo_font_path = os.path.join(temp_dir, logo_blob_name)
+
+        # Ensure the directories exist
+        os.makedirs(os.path.dirname(input_file_path), exist_ok=True)
+        os.makedirs(os.path.dirname(output_file_path), exist_ok=True)
+        os.makedirs(os.path.dirname(output_srt_path), exist_ok=True)
+        os.makedirs(os.path.dirname(font_path), exist_ok=True)
+        os.makedirs(os.path.dirname(emoji_font_path), exist_ok=True)
+        os.makedirs(os.path.dirname(logo_font_path), exist_ok=True)
+
+        # Download the inbound blob
+        logging.info(f"Downloading blob {input_blob_name} to: {input_file_path}")
+        if not download_blob_with_retries(blob, input_file_path):
+            logging.error("Blob download failed. Aborting processing.")
+            return
+
+        # Download font blob to temp
+        logging.info(f"Downloading font {font_blob_name} to: {font_path}")
+        download_blob(font_container_client, font_blob_name, font_path)
+
+        logging.info(f"Downloading emoji font {emoji_font_blob_name} to: {emoji_font_path}")
+        download_blob(font_container_client, emoji_font_blob_name, emoji_font_path)
+
+        # Download the logo blob to temp
+        logging.info(f"Downloading logo {logo_blob_name} to: {logo_font_path}")
+        download_blob(logo_container_client, logo_blob_name, logo_font_path)
+
+        # Create and store SRT file to temp
+        logging.info(f"Starting transcription to create SRT file: {output_srt_path}")
+        transcribe_video_to_srt(input_file_path, speech_key, speech_service_region, output_srt_path)
+
+        # Read the contents of the SRT file
+        srt_contents = ""
+        if os.path.exists(output_srt_path):
+            with open(output_srt_path, 'r', encoding='utf-8') as srt_file:
+                srt_contents = srt_file.read()
+        else:
+            logging.error(f"Failed to locate SRT file at: {output_srt_path}")
+            return
+
+        # Generate an on-screen caption to act as a visual hook
+        generated_caption = generate_caption(os.path.splitext(input_blob_name)[0], srt_contents, client, openai_deployment)
+        logging.info(f"Generated caption: {generated_caption}")
 
         # Process video
-        logging.info("Processing video for final output...")
+        logging.info(f"Processing video: {input_blob_name}")
         processed_video_path = resize_and_overlay_video(
-            input_file_path, output_file_path, output_srt_path,
-            font_path, emoji_font_path, 48, (255, 235, 59), logo_font_path, generated_caption
+            input_file_path, output_file_path, output_srt_path, font_path, emoji_font_path, 
+            font_size, text_color, logo_font_path, generated_caption
         )
 
-        # Upload processed video
         if processed_video_path and os.path.exists(processed_video_path):
-            with open(processed_video_path, "rb") as processed_video:
+            # Upload the processed video to the outbound container
+            with open(processed_video_path, 'rb') as output_file:
                 outbound_container_client.upload_blob(
-                    name=f"processed_{os.path.basename(input_blob_name)}",
-                    data=processed_video
+                    name=f'{os.path.basename(blob.name)}',
+                    data=output_file
                 )
-            logging.info("Processed video uploaded successfully.")
+            logging.info(f"Successfully processed and uploaded: processed_{input_blob_name}")
         else:
-            logging.error("Processed video file not found.")
+            logging.error(f"Failed to process video: {input_blob_name}")
 
     except Exception as e:
         logging.error(f"Error during processing: {e}")
         logging.error(traceback.format_exc())
 
     finally:
-        # Clean up temporary files
+        # Cleanup the temporary directory
         shutil.rmtree(temp_dir, ignore_errors=True)
-
-        # Delete the triggering blob
-        try:
-            inbound_container_client.delete_blob(input_blob_name)
-            logging.info(f"Deleted triggering blob: {input_blob_name}")
-        except Exception as e:
-            logging.error(f"Failed to delete triggering blob: {e}")
+        # Call the blob deletion function
+        delete_blob(inbound_container_client, blob.name)
