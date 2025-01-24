@@ -8,7 +8,6 @@ import time
 import traceback
 import uuid
 from datetime import timedelta
-import random
 import regex
 
 # Third-party libraries
@@ -197,16 +196,6 @@ def group_blobs_by_folder(blobs_list):
             blob_folders[folder_name] = []
         blob_folders[folder_name].append(blob)
     return blob_folders
-
-def delete_blob(container_client, video_blob_name):
-    try:
-        # Remove only the "inbound/" prefix if it exists
-        cleaned_blob_name = video_blob_name[len("inbound/"):] if video_blob_name.startswith("inbound/") else video_blob_name
-        blob_client = container_client.get_blob_client(cleaned_blob_name)
-        blob_client.delete_blob()
-        logging.info(f"Blob {cleaned_blob_name} deleted successfully.")
-    except Exception as e:
-        logging.error(f"Failed to delete blob {video_blob_name}: {e}")
 
 # OpenAI functions
 def sanitize_txt_openai(srt: str) -> str:
@@ -588,5 +577,3 @@ def main(blob: func.InputStream) -> None:
     finally:
         # Cleanup the temporary directory
         shutil.rmtree(temp_dir, ignore_errors=True)
-        # Call the blob deletion function
-        delete_blob(inbound_container_client, input_blob_name)
