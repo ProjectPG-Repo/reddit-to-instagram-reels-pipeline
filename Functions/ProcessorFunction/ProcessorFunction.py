@@ -8,7 +8,6 @@ import time
 import traceback
 import uuid
 from datetime import timedelta
-import random
 import regex
 
 # Third-party libraries
@@ -484,7 +483,7 @@ def resize_and_overlay_video(input_video_path, output_video_path, srt_path, font
         logging.error(traceback.format_exc())
         return None
 
-def main(processorFunctionTimer: func.TimerRequest) -> None:
+def main(blob: func.InputStream):
     font_blob_name = 'Roobert-Bold.otf'
     font_size = 48
     text_color = (255, 235, 59)
@@ -506,32 +505,8 @@ def main(processorFunctionTimer: func.TimerRequest) -> None:
         font_container_client = get_container_client(blob_service_client, font_container_name)
         logo_container_client = get_container_client(blob_service_client, logo_container_name)
 
-        # List all blobs in the inbound container (for the image)
-        try:
-            blobs_list = list_blobs(inbound_container_client)
-        except Exception as e:
-            logging.error(f"Error listing blobs in the inbound container: {e}")
-            return
-
-        if not blobs_list:
-            logging.info("No blobs found in the inbound container.")
-            return
-
-        # Group blobs by folder structure and select a random folder
-        blob_folders = group_blobs_by_folder(blobs_list)
-        if not blob_folders:
-            logging.info("No folders found in the inbound container.")
-            return
-
-        selected_folder = random.choice(list(blob_folders.keys()))
-
-        # Filter out non-image files
-        video_blobs = [blob for blob in blob_folders[selected_folder] if blob.name.lower().endswith((".mp4"))]
-
-        video_blob = video_blobs[0]
-
         # Get the name of the uploaded blob
-        input_blob_name = video_blob.name
+        input_blob_name = blob.name
         if not input_blob_name.lower().endswith('.mp4'):
             logging.info(f"Skipping non-MP4 file: {input_blob_name}")
             return
@@ -591,7 +566,7 @@ def main(processorFunctionTimer: func.TimerRequest) -> None:
             # Upload the processed video to the outbound container
             with open(processed_video_path, 'rb') as output_file:
                 outbound_container_client.upload_blob(
-                    name=f'{os.path.basename(video_blob.name)}',
+                    name=f'{os.path.basename(blob.name)}',
                     data=output_file
                 )
             logging.info(f"Successfully processed and uploaded: processed_{input_blob_name}")
@@ -606,4 +581,4 @@ def main(processorFunctionTimer: func.TimerRequest) -> None:
         # Cleanup the temporary directory
         shutil.rmtree(temp_dir, ignore_errors=True)
         # Call the blob deletion function
-        delete_blob(inbound_container_client, video_blob.name)
+        delete_blob(inbound_container_client, blob.name)
