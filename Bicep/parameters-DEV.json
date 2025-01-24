@@ -73,7 +73,7 @@
         },
         {
           "name": "postPerDay",
-          "value": "3"
+          "value": 3
         }
       ]
     }
