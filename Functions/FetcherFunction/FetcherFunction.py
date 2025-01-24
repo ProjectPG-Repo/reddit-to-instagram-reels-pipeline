@@ -6,7 +6,6 @@ from azure.storage.blob import BlobServiceClient
 import tempfile
 from yt_dlp import YoutubeDL
 import re
-from datetime import datetime, timedelta, timezone
 
 storage_connection_string = os.getenv('AzureWebJobsStorage')
 inbound_container_name = os.getenv('inboundBlobStorage')
@@ -19,22 +18,28 @@ reddit = praw.Reddit(
 
 subreddit = reddit.subreddit('livestreamfail')
 
-def find_video_posts(subreddit, desired_video_count):
-    post_per_day = 3
-    poll_frequency = 24/post_per_day
+def find_video_posts(subreddit, desired_video_count=4):
+    """
+    Find video posts in the subreddit.
+    
+    Args:
+        subreddit: The subreddit to search
+        desired_video_count: How many video posts we want to find
+        
+    Returns:
+        list: List of video posts found
+    """
     video_posts = []
-    poll_limit_hours = datetime.now(timezone.utc) - timedelta(hours=poll_frequency)
-
-    for post in subreddit.top(limit=20, time_filter='day'):  # Use 'day' and filter manually
-        post_created_time = datetime.fromtimestamp(post.created_utc, tz=timezone.utc)
-        if post_created_time < poll_limit_hours:
-            continue  # Skip posts older than x hours
+    for post in subreddit.top(limit=20, time_filter='day'):  # Increased limit to ensure we find enough video posts
+        # ignore NSFW post
         if post.over_18:
             logging.info(f"Skipping NSFW post: {post.title}")
             continue
         if any(platform in post.url for platform in ["twitch.tv", "youtube.com", "kick.com"]):
             video_posts.append(post)
-            logging.info(f"Found a video post: {post.title}")
+            logging.info(f"Found a video post:")
+            logging.info(f"Title: {post.title}")
+            logging.info(f"URL: {post.url}")
             if len(video_posts) >= desired_video_count:
                 break
     return video_posts
@@ -133,8 +138,8 @@ def main(fetcherFunctionTimer: func.TimerRequest) -> None:
 
     inbound_container_client = get_container_client(blob_service_client, inbound_container_name)
     
-    # Return just the most popular video in the last x hours
-    posts = find_video_posts(subreddit, desired_video_count=1)
+    # Find top 3 video posts
+    posts = find_video_posts(subreddit, desired_video_count=3)
     if not posts:
         logging.warning("No video posts found.")
         return
