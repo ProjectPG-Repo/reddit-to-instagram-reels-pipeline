@@ -31,7 +31,6 @@ def find_video_posts(subreddit, desired_video_count):
         list: List of video posts found
     """
     post_per_day = os.getenv('postPerDay')
-    logging.info(post_per_day)
     poll_frequency = 24/post_per_day
     poll_limit_hours = datetime.now(timezone.utc) - timedelta(hours=poll_frequency)
     video_posts = []
