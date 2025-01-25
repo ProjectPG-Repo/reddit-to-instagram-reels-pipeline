@@ -268,8 +268,10 @@ def generate_caption(video_title: str, srt_contents: str, client, openai_deploym
         return generated_caption
 
     except Exception as e:
-        logging.error(f"Error generating caption: {e}")
-        raise e
+        logging.error(f"Error generating caption: {e} Reverting to default headline {video_title}")
+        generated_hashtags = video_title
+        return generated_hashtags
+
     
 def remove_zero_width_emojis(text):
     # Match entire emoji clusters using a regex with zero-width joiners
