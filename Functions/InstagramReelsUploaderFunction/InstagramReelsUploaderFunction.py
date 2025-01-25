@@ -4,7 +4,7 @@ import time
 import azure.functions as func
 import os
 from urllib.parse import quote
-import random
+import datetime
 import re
 from openai import AzureOpenAI
 
@@ -124,6 +124,22 @@ def sanitize_txt_openai(srt: str) -> str:
     return sanitized_txt
 
 def main(blob: func.InputStream):
+
+    # Check blob age
+    blob_metadata = blob.metadata
+    last_modified = blob_metadata.get('LastModified')
+    
+    if last_modified:
+        # Convert last_modified to datetime
+        last_modified_time = datetime.datetime.fromisoformat(last_modified.replace('Z', '+00:00'))
+        current_time = datetime.datetime.now(datetime.timezone.utc)
+        time_difference = current_time - last_modified_time
+
+        # Stop processing if blob is older than 5 minutes
+        if time_difference > datetime.timedelta(minutes=5):
+            logging.info(f"Blob {blob.name} is {time_difference} old. Skipping processing.")
+            return
+        
     logging.info(f"Processing blob\nName: {blob.name}\nSize: {blob.length} bytes")
 
     access_token = os.getenv('InstagramAccessToken')
