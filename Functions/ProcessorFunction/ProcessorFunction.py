@@ -269,8 +269,11 @@ def generate_caption(video_title: str, srt_contents: str, client, openai_deploym
 
     except Exception as e:
         logging.error(f"Error generating caption: {e} Reverting to default headline {video_title}")
+        # Remove 'inbound/' from video_title if it exists
+        video_title = video_title.replace("inbound/", "")
         generated_caption = video_title
         return generated_caption
+
 
     
 def remove_zero_width_emojis(text):
