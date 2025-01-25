@@ -6,6 +6,7 @@ from azure.storage.blob import BlobServiceClient
 import tempfile
 from yt_dlp import YoutubeDL
 import re
+from datetime import datetime, timedelta, timezone
 
 storage_connection_string = os.getenv('AzureWebJobsStorage')
 inbound_container_name = os.getenv('inboundBlobStorage')
@@ -18,7 +19,7 @@ reddit = praw.Reddit(
 
 subreddit = reddit.subreddit('livestreamfail')
 
-def find_video_posts(subreddit, desired_video_count=4):
+def find_video_posts(subreddit, desired_video_count):
     """
     Find video posts in the subreddit.
     
@@ -29,8 +30,15 @@ def find_video_posts(subreddit, desired_video_count=4):
     Returns:
         list: List of video posts found
     """
+    post_per_day = int(os.getenv('postPerDay'))
+    poll_frequency = 24/post_per_day
+    poll_limit_hours = datetime.now(timezone.utc) - timedelta(hours=poll_frequency)
     video_posts = []
     for post in subreddit.top(limit=20, time_filter='day'):  # Increased limit to ensure we find enough video posts
+        post_created_time = datetime.fromtimestamp(post.created_utc, tz=timezone.utc)
+        # Skip posts older than x hours
+        if post_created_time < poll_limit_hours:
+            continue  
         # ignore NSFW post
         if post.over_18:
             logging.info(f"Skipping NSFW post: {post.title}")
@@ -138,8 +146,8 @@ def main(fetcherFunctionTimer: func.TimerRequest) -> None:
 
     inbound_container_client = get_container_client(blob_service_client, inbound_container_name)
     
-    # Find top 3 video posts
-    posts = find_video_posts(subreddit, desired_video_count=3)
+    # Return just the most popular video in the last x hours
+    posts = find_video_posts(subreddit, desired_video_count=1)
     if not posts:
         logging.warning("No video posts found.")
         return

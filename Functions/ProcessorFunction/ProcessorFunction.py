@@ -148,8 +148,7 @@ def download_blob_with_retries(blob, file_path, retries=3, delay=5):
     while attempt < retries:
         try:
             with open(file_path, 'wb') as file:
-                blob_data = blob.download_blob().readall()
-                file.write(blob_data)
+                file.write(blob.read())
             logging.info("Blob downloaded successfully.")
             return True
         except Exception as e:
@@ -269,8 +268,13 @@ def generate_caption(video_title: str, srt_contents: str, client, openai_deploym
         return generated_caption
 
     except Exception as e:
-        logging.error(f"Error generating caption: {e}")
-        raise e
+        # Remove 'inbound/' from video_title if it exists
+        video_title = video_title.replace("inbound/", "")
+        logging.error(f"Error generating caption: {e} Reverting to default headline {video_title}")
+        generated_caption = video_title
+        return generated_caption
+
+
     
 def remove_zero_width_emojis(text):
     # Match entire emoji clusters using a regex with zero-width joiners
@@ -484,7 +488,7 @@ def resize_and_overlay_video(input_video_path, output_video_path, srt_path, font
         logging.error(traceback.format_exc())
         return None
 
-def main(processorFunctionTimer: func.TimerRequest) -> None:
+def main(blob: func.InputStream) -> None:
     font_blob_name = 'Roobert-Bold.otf'
     font_size = 48
     text_color = (255, 235, 59)
@@ -506,37 +510,13 @@ def main(processorFunctionTimer: func.TimerRequest) -> None:
         font_container_client = get_container_client(blob_service_client, font_container_name)
         logo_container_client = get_container_client(blob_service_client, logo_container_name)
 
-        # List all blobs in the inbound container (for the image)
-        try:
-            blobs_list = list_blobs(inbound_container_client)
-        except Exception as e:
-            logging.error(f"Error listing blobs in the inbound container: {e}")
-            return
-
-        if not blobs_list:
-            logging.info("No blobs found in the inbound container.")
-            return
-
-        # Group blobs by folder structure and select a random folder
-        blob_folders = group_blobs_by_folder(blobs_list)
-        if not blob_folders:
-            logging.info("No folders found in the inbound container.")
-            return
-
-        selected_folder = random.choice(list(blob_folders.keys()))
-
-        # Filter out non-image files
-        video_blobs = [blob for blob in blob_folders[selected_folder] if blob.name.lower().endswith((".mp4"))]
-
-        video_blob = video_blobs[0]
-
         # Get the name of the uploaded blob
-        input_blob_name = video_blob.name
+        input_blob_name = blob.name
         if not input_blob_name.lower().endswith('.mp4'):
             logging.info(f"Skipping non-MP4 file: {input_blob_name}")
             return
 
-        # Define paths for input and output files + srt file
+        # Define paths for input and output files + SRT file
         input_file_path = os.path.join(temp_dir, input_blob_name)
         output_file_path = os.path.join(temp_dir, f'processed_{input_blob_name}')
         output_srt_path = os.path.join(temp_dir, f"subtitles_{os.path.splitext(input_blob_name)[0]}.srt")
@@ -552,21 +532,23 @@ def main(processorFunctionTimer: func.TimerRequest) -> None:
         os.makedirs(os.path.dirname(emoji_font_path), exist_ok=True)
         os.makedirs(os.path.dirname(logo_font_path), exist_ok=True)
 
-        logging.info(f"Downloading video {input_blob_name} to: {input_file_path}")
-        download_blob(inbound_container_client, input_blob_name, input_file_path)
+        # Download the inbound blob
+        if not download_blob_with_retries(blob, input_file_path):
+            logging.error("Blob download failed. Aborting processing.")
+            return
 
-        # Download font blob to tmp
+        # Download font blob to temp
         logging.info(f"Downloading font {font_blob_name} to: {font_path}")
         download_blob(font_container_client, font_blob_name, font_path)
 
-        logging.info(f"Downloading font {emoji_font_blob_name} to: {emoji_font_path}")
+        logging.info(f"Downloading emoji font {emoji_font_blob_name} to: {emoji_font_path}")
         download_blob(font_container_client, emoji_font_blob_name, emoji_font_path)
 
-        # Download the logo blob to tmp
-        logging.info(f"Downloading font {logo_blob_name} to: {logo_font_path}")
+        # Download the logo blob to temp
+        logging.info(f"Downloading logo {logo_blob_name} to: {logo_font_path}")
         download_blob(logo_container_client, logo_blob_name, logo_font_path)
 
-        # Create and store SRT file to tmp
+        # Create and store SRT file to temp
         logging.info(f"Starting transcription to create SRT file: {output_srt_path}")
         transcribe_video_to_srt(input_file_path, speech_key, speech_service_region, output_srt_path)
 
@@ -581,17 +563,20 @@ def main(processorFunctionTimer: func.TimerRequest) -> None:
 
         # Generate an on-screen caption to act as a visual hook
         generated_caption = generate_caption(os.path.splitext(input_blob_name)[0], srt_contents, client, openai_deployment)
-        logging.info({f'{generated_caption}'})
+        logging.info(f"Generated caption: {generated_caption}")
 
         # Process video
         logging.info(f"Processing video: {input_blob_name}")
-        processed_video_path = resize_and_overlay_video(input_file_path, output_file_path, output_srt_path, font_path, emoji_font_path, font_size, text_color, logo_font_path, generated_caption)
+        processed_video_path = resize_and_overlay_video(
+            input_file_path, output_file_path, output_srt_path, font_path, emoji_font_path, 
+            font_size, text_color, logo_font_path, generated_caption
+        )
 
         if processed_video_path and os.path.exists(processed_video_path):
             # Upload the processed video to the outbound container
             with open(processed_video_path, 'rb') as output_file:
                 outbound_container_client.upload_blob(
-                    name=f'{os.path.basename(video_blob.name)}',
+                    name=f'{os.path.basename(blob.name)}',
                     data=output_file
                 )
             logging.info(f"Successfully processed and uploaded: processed_{input_blob_name}")
@@ -606,4 +591,4 @@ def main(processorFunctionTimer: func.TimerRequest) -> None:
         # Cleanup the temporary directory
         shutil.rmtree(temp_dir, ignore_errors=True)
         # Call the blob deletion function
-        delete_blob(inbound_container_client, video_blob.name)
+        delete_blob(inbound_container_client, blob.name)

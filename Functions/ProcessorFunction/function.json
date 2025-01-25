@@ -3,10 +3,11 @@
     "entryPoint": "main",
     "bindings": [
         {
-            "name": "processorFunctionTimer",
-            "type": "timerTrigger",
+            "name": "blob",
+            "type": "blobTrigger",
             "direction": "in",
-            "schedule": "0 0 19,23,2 * * *"
+            "path": "inbound/{name}",
+            "connection": "AzureWebJobsStorage"
         }
     ]
 }
