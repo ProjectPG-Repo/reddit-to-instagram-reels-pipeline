@@ -12,7 +12,7 @@ import regex
 
 # Third-party libraries
 from moviepy import VideoFileClip, ColorClip, ImageClip, CompositeVideoClip
-from moviepy.video.fx import resize
+from moviepy.video.fx.resize import resize
 import numpy as np
 import pysrt
 from PIL import Image, ImageDraw, ImageFont
