@@ -434,9 +434,8 @@ def resize_and_overlay_video(input_video_path, output_video_path, srt_path, font
             caption_image = render_subtitle_image(
                 generated_caption, (new_width, 400), font_path, emoji_font_path, caption_font_size, text_color="white", is_caption=True
             )
-            caption_clip = (ImageClip(caption_image)
-                            .set_duration(video.duration)
-                            .set_position(("center", caption_y_position)))
+            caption_clip = ImageClip(caption_image, duration=video.duration).set_position(("center", caption_y_position))
+
 
             subtitle_clips = []
             for sub in subtitles:
@@ -464,10 +463,11 @@ def resize_and_overlay_video(input_video_path, output_video_path, srt_path, font
                 subtitle_clips.append(text_clip)
 
 
-            overlay_image_clip = (ImageClip(logo_font_path)
-                                  .resize(height=280)  # Adjust height as needed
-                                  .set_duration(video.duration)
-                                  .set_position(("right", "bottom")))
+                overlay_image_clip = (
+                    ImageClip(logo_font_path, duration=video.duration)
+                    .resized(height=280)  # Adjust height as needed
+                    .set_position(("right", "bottom"))
+                )
 
             final_video = CompositeVideoClip([
                 background,
