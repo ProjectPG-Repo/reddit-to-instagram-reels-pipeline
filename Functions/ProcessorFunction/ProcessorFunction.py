@@ -367,7 +367,6 @@ def resize_and_overlay_video(input_video_path, output_video_path, srt_path, font
             y_offset += line_height + 5
 
         return np.array(img)
-
     
     """Resize a video to 9:16 aspect ratio with white background, and overlay subtitles."""
     logging.info(f"Starting video resize and overlay: {input_video_path}")
