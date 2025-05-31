@@ -293,11 +293,15 @@ def resize_and_overlay_video(input_video_path, output_video_path, srt_path, font
         emoji_scale_factor = 0.85
         img_height = 380 if is_caption else 180
 
+        def get_char_size(draw, char, font):
+            bbox = draw.textbbox((0, 0), char, font=font)
+            return bbox[2] - bbox[0], bbox[3] - bbox[1]
+
         while True:
             font = ImageFont.truetype(font_path, font_size)
             emoji_font = ImageFont.truetype(emoji_font_path, int(font_size * emoji_scale_factor))
-            temp_img = Image.new("RGBA", (1, 1), (255, 255, 255, 0))
-            draw = ImageDraw.Draw(Image.new("RGBA", (1, 1), (255, 255, 255, 0)))  # Dummy image to measure text
+            draw = ImageDraw.Draw(Image.new("RGBA", (1, 1), (255, 255, 255, 0)))  # Dummy image
+
             lines = []
             current_line = ""
             max_char_height = 0
@@ -305,11 +309,11 @@ def resize_and_overlay_video(input_video_path, output_video_path, srt_path, font
             for word in text.split():
                 test_line = f"{current_line} {word}".strip()
                 test_line_width = sum(
-                    draw.textsize(char, font=(emoji_font if char in emoji.EMOJI_DATA else font))[0]
+                    get_char_size(draw, char, emoji_font if char in emoji.EMOJI_DATA else font)[0]
                     for char in test_line
                 )
                 test_line_height = max(
-                    draw.textsize(char, font=(emoji_font if char in emoji.EMOJI_DATA else font))[1]
+                    get_char_size(draw, char, emoji_font if char in emoji.EMOJI_DATA else font)[1]
                     for char in test_line
                 )
                 if test_line_width <= max_width:
@@ -319,7 +323,7 @@ def resize_and_overlay_video(input_video_path, output_video_path, srt_path, font
                     lines.append((current_line, max_char_height))
                     current_line = word
                     max_char_height = max(
-                        draw.textsize(char, font=(emoji_font if char in emoji.EMOJI_DATA else font))[1]
+                        get_char_size(draw, char, emoji_font if char in emoji.EMOJI_DATA else font)[1]
                         for char in word
                     )
 
@@ -342,23 +346,28 @@ def resize_and_overlay_video(input_video_path, output_video_path, srt_path, font
         y_offset = (actual_img_height - total_text_height) // 2
 
         for line, line_height in lines:
-            x_offset = (video_size[0] - sum(draw.textsize(char, font=(emoji_font if char in emoji.EMOJI_DATA else font))[0] for char in line)) // 2
+            x_offset = (
+                video_size[0]
+                - sum(get_char_size(draw, char, emoji_font if char in emoji.EMOJI_DATA else font)[0]
+                    for char in line)
+            ) // 2
             for char in line:
                 is_emoji = char in emoji.EMOJI_DATA
-                font = emoji_font if is_emoji else font
-                char_width, char_height = draw.textsize(char, font=font)
+                char_font = emoji_font if is_emoji else font
+                char_width, char_height = get_char_size(draw, char, char_font)
 
                 if is_emoji:
                     emoji_baseline_offset = int(font_size * 0.25)
                     y_pos = int(y_offset + emoji_baseline_offset)
-                    draw.text((int(x_offset), y_pos), char, font=font, fill=text_color, embedded_color=True)
+                    draw.text((int(x_offset), y_pos), char, font=char_font, fill=text_color, embedded_color=True)
                 else:
-                    draw.text((int(x_offset), int(y_offset)), char, font=font, fill=text_color)
+                    draw.text((int(x_offset), int(y_offset)), char, font=char_font, fill=text_color)
 
                 x_offset += char_width
             y_offset += line_height + 5
 
         return np.array(img)
+
     
     """Resize a video to 9:16 aspect ratio with white background, and overlay subtitles."""
     logging.info(f"Starting video resize and overlay: {input_video_path}")
