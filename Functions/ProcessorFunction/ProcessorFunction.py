@@ -8,11 +8,10 @@ import time
 import traceback
 import uuid
 from datetime import timedelta
-import random
 import regex
 
 # Third-party libraries
-import moviepy.editor as mp
+from moviepy import VideoFileClip, ColorClip, ImageClip, CompositeVideoClip
 import numpy as np
 import pysrt
 from PIL import Image, ImageDraw, ImageFont
@@ -94,7 +93,7 @@ def transcribe_video_to_srt(video_path, speech_key, service_region, output_srt_p
     logging.info(f"Starting transcription for: {video_path}")
     try:
         audio_path = os.path.join(TEMP_DIR, "audio.wav")
-        video = mp.VideoFileClip(video_path)
+        video = VideoFileClip(video_path)
         video.audio.write_audiofile(audio_path, codec='pcm_s16le')
         logging.info(f"Audio extracted to: {audio_path}")
 
@@ -372,7 +371,7 @@ def resize_and_overlay_video(input_video_path, output_video_path, srt_path, font
         # Load the subtitles from the SRT file
         subtitles = pysrt.open(srt_path)
 
-        with mp.VideoFileClip(input_video_path) as video:
+        with VideoFileClip(input_video_path) as video:
 
             logging.info(f"Original video dimensions: {video.size}")
 
@@ -401,7 +400,7 @@ def resize_and_overlay_video(input_video_path, output_video_path, srt_path, font
             logging.info(f"Resized video dimensions: {resized_video.size}")
 
             # Create background
-            background = mp.ColorClip(size=(new_width, new_height), color=(100, 65, 165), duration=video.duration)
+            background = ColorClip(size=(new_width, new_height), color=(100, 65, 165), duration=video.duration)
             logging.info("Background clip created.")
 
             # Calculate position
@@ -422,7 +421,7 @@ def resize_and_overlay_video(input_video_path, output_video_path, srt_path, font
             caption_image = render_subtitle_image(
                 generated_caption, (new_width, 400), font_path, emoji_font_path, caption_font_size, text_color="white", is_caption=True
             )
-            caption_clip = (mp.ImageClip(caption_image, ismask=False)
+            caption_clip = (ImageClip(caption_image, ismask=False)
                           .set_duration(video.duration)
                           .set_position(("center", caption_y_position)))
 
@@ -445,19 +444,19 @@ def resize_and_overlay_video(input_video_path, output_video_path, srt_path, font
 
                 subtitle_y_position = y_offset + resized_video.size[1]
 
-                text_clip = (mp.ImageClip(text_image, ismask=False)
+                text_clip = (ImageClip(text_image, ismask=False)
                                 .set_start(start)
                                 .set_end(end)
                                 .set_position(("center", subtitle_y_position)))
                 subtitle_clips.append(text_clip)
 
 
-            overlay_image_clip = (mp.ImageClip(logo_font_path)
+            overlay_image_clip = (ImageClip(logo_font_path)
                                   .resize(height=280)  # Adjust height as needed
                                   .set_duration(video.duration)
                                   .set_position(("right", "bottom")))
 
-            final_video = mp.CompositeVideoClip([
+            final_video = CompositeVideoClip([
                 background,
                 resized_video.set_position((x_offset, y_offset)),
                  caption_clip,
