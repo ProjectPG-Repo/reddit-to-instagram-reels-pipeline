@@ -435,7 +435,6 @@ def resize_and_overlay_video(input_video_path, output_video_path, srt_path, font
                 generated_caption, (new_width, 400), font_path, emoji_font_path, caption_font_size, text_color="white", is_caption=True
             )
             caption_clip = (ImageClip(caption_image)
-                            .set_is_mask(False)
                             .set_duration(video.duration)
                             .set_position(("center", caption_y_position)))
 
