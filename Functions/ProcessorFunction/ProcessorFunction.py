@@ -12,6 +12,7 @@ import regex
 
 # Third-party libraries
 from moviepy import VideoFileClip, ColorClip, ImageClip, CompositeVideoClip
+from moviepy.video.fx.all import resize
 import numpy as np
 import pysrt
 from PIL import Image, ImageDraw, ImageFont
@@ -394,8 +395,8 @@ def resize_and_overlay_video(input_video_path, output_video_path, srt_path, font
 
             logging.info(f"Adjusted dimensions for even values: new_width={new_width}, new_height={new_height}")
 
-            resized_video = video.resize(newsize=(min(video.size[0], new_width), 
-                                                 min(video.size[1], new_height)))
+            resized_video = resize(video, newsize=(min(video.size[0], new_width),
+                                           min(video.size[1], new_height)))
 
             logging.info(f"Resized video dimensions: {resized_video.size}")
 
