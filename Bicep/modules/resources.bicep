@@ -243,7 +243,7 @@ resource functionApp 'Microsoft.Web/sites@2022-03-01' = {
     httpsOnly: true
     reserved: true
     siteConfig: {
-      linuxFxVersion: 'PYTHON|3.9' // Specify the desired Python version here
+      linuxFxVersion: 'PYTHON|3.12' // Specify the desired Python version here
       appSettings: concat(staticAppSettings, dynamicFunctionAppSettings, functionAppKeyVaultReferences)
     }
   } 
