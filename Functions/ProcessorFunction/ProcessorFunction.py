@@ -389,7 +389,7 @@ def resize_and_overlay_video(input_video_path, output_video_path, srt_path, font
                 if is_emoji:
                     # Align emoji baseline with text baseline
                     # Adjust emoji position to align better with text
-                    emoji_y_offset = int(font_size * 0.35) 
+                    emoji_y_offset = int(font_size * 0.2) 
                     y_pos = baseline_y - char_ascent - emoji_y_offset 
                     draw.text((int(x_offset), int(y_pos)), char, font=char_font, fill=text_color, embedded_color=True)
                 else:
