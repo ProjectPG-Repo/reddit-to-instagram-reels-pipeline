@@ -291,11 +291,17 @@ def resize_and_overlay_video(input_video_path, output_video_path, srt_path, font
         max_width = video_size[0] - 100 if is_caption else video_size[0] - 80
         font_size = initial_font_size
         emoji_scale_factor = 0.85
-        img_height = 380 if is_caption else 180
+        base_img_height = 380 if is_caption else 180
+        line_spacing = 5
 
-        def get_char_size(draw, char, font):
+        def get_char_metrics(draw, char, font):
+            """Get comprehensive character metrics including ascent/descent"""
             bbox = draw.textbbox((0, 0), char, font=font)
-            return bbox[2] - bbox[0], bbox[3] - bbox[1]
+            width = bbox[2] - bbox[0]
+            height = bbox[3] - bbox[1]
+            # Get font metrics for baseline calculations
+            ascent, descent = font.getmetrics()
+            return width, height, ascent, descent
 
         while True:
             font = ImageFont.truetype(font_path, font_size)
@@ -304,67 +310,97 @@ def resize_and_overlay_video(input_video_path, output_video_path, srt_path, font
 
             lines = []
             current_line = ""
-            max_char_height = 0
+            max_line_ascent = 0
+            max_line_descent = 0
 
             for word in text.split():
                 test_line = f"{current_line} {word}".strip()
-                test_line_width = sum(
-                    get_char_size(draw, char, emoji_font if char in emoji.EMOJI_DATA else font)[0]
-                    for char in test_line
-                )
-                test_line_height = max(
-                    get_char_size(draw, char, emoji_font if char in emoji.EMOJI_DATA else font)[1]
-                    for char in test_line
-                )
+                
+                # Calculate line width and metrics
+                test_line_width = 0
+                line_ascent = 0
+                line_descent = 0
+                
+                for char in test_line:
+                    is_emoji = char in emoji.EMOJI_DATA
+                    char_font = emoji_font if is_emoji else font
+                    width, height, ascent, descent = get_char_metrics(draw, char, char_font)
+                    test_line_width += width
+                    line_ascent = max(line_ascent, ascent)
+                    line_descent = max(line_descent, descent)
+                
                 if test_line_width <= max_width:
                     current_line = test_line
-                    max_char_height = max(max_char_height, test_line_height)
+                    max_line_ascent = line_ascent
+                    max_line_descent = line_descent
                 else:
-                    lines.append((current_line, max_char_height))
+                    # Store current line with its metrics
+                    lines.append((current_line, max_line_ascent, max_line_descent))
+                    
+                    # Start new line with current word
                     current_line = word
-                    max_char_height = max(
-                        get_char_size(draw, char, emoji_font if char in emoji.EMOJI_DATA else font)[1]
-                        for char in word
-                    )
+                    max_line_ascent = 0
+                    max_line_descent = 0
+                    for char in word:
+                        is_emoji = char in emoji.EMOJI_DATA
+                        char_font = emoji_font if is_emoji else font
+                        width, height, ascent, descent = get_char_metrics(draw, char, char_font)
+                        max_line_ascent = max(max_line_ascent, ascent)
+                        max_line_descent = max(max_line_descent, descent)
 
             if current_line:
-                lines.append((current_line, max_char_height))
+                lines.append((current_line, max_line_ascent, max_line_descent))
 
-            total_text_height = sum(line[1] + 5 for line in lines)
-            if total_text_height > img_height or font_size < 12:
-                if font_size > 12:
-                    font_size -= 2
-                else:
-                    break
+            # Calculate total height needed including proper spacing and descenders
+            total_text_height = sum(line[1] + line[2] for line in lines) + (len(lines) - 1) * line_spacing
+            
+            # Add padding for descenders and spacing
+            required_height = total_text_height + 40  # Extra padding for safety
+            
+            if required_height > base_img_height and font_size > 12:
+                font_size -= 2
             else:
                 break
 
-        actual_img_height = img_height
+        # Use the calculated height or minimum base height
+        actual_img_height = max(base_img_height, int(required_height))
         img = Image.new("RGBA", (video_size[0], actual_img_height), (0, 0, 0, 0))
         draw = ImageDraw.Draw(img)
 
+        # Center the text block vertically
         y_offset = (actual_img_height - total_text_height) // 2
 
-        for line, line_height in lines:
-            x_offset = (
-                video_size[0]
-                - sum(get_char_size(draw, char, emoji_font if char in emoji.EMOJI_DATA else font)[0]
-                    for char in line)
-            ) // 2
-            for char in line:
+        for line_text, line_ascent, line_descent in lines:
+            # Calculate line width for centering
+            line_width = sum(
+                get_char_metrics(draw, char, emoji_font if char in emoji.EMOJI_DATA else font)[0]
+                for char in line_text
+            )
+            x_offset = (video_size[0] - line_width) // 2
+            
+            # Use the line's ascent as the baseline reference
+            baseline_y = y_offset + line_ascent
+            
+            for char in line_text:
                 is_emoji = char in emoji.EMOJI_DATA
                 char_font = emoji_font if is_emoji else font
-                char_width, char_height = get_char_size(draw, char, char_font)
+                char_width, char_height, char_ascent, char_descent = get_char_metrics(draw, char, char_font)
 
                 if is_emoji:
-                    emoji_baseline_offset = int(font_size * 0.25)
-                    y_pos = int(y_offset + emoji_baseline_offset)
-                    draw.text((int(x_offset), y_pos), char, font=char_font, fill=text_color, embedded_color=True)
+                    # Align emoji baseline with text baseline
+                    # Adjust emoji position to align better with text
+                    emoji_y_adjustment = (line_ascent - char_ascent) // 2
+                    y_pos = baseline_y - char_ascent + emoji_y_adjustment
+                    draw.text((int(x_offset), int(y_pos)), char, font=char_font, fill=text_color, embedded_color=True)
                 else:
-                    draw.text((int(x_offset), int(y_offset)), char, font=char_font, fill=text_color)
+                    # Regular text positioned at baseline
+                    y_pos = baseline_y - char_ascent
+                    draw.text((int(x_offset), int(y_pos)), char, font=char_font, fill=text_color)
 
                 x_offset += char_width
-            y_offset += line_height + 5
+            
+            # Move to next line
+            y_offset += line_ascent + line_descent + line_spacing
 
         return np.array(img)
     
