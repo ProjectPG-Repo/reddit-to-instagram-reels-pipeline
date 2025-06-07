@@ -228,6 +228,9 @@ def generate_caption(video_title: str, srt_contents: str, client, openai_deploym
     try:
         # Sanitize inputs
         sanitized_title = sanitize_txt_openai(video_title)
+        # remove inbound/prefix here
+        if sanitized_title.startswith("inbound/"):
+            sanitized_title = sanitized_title[len("inbound/"):]
         sanitized_srt_contents = sanitize_txt_openai(srt_contents)
 
         # Prepare the chat prompt
