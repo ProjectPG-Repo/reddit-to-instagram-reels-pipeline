@@ -526,8 +526,9 @@ def resize_and_overlay_video(input_video_path, output_video_path, srt_path, font
                 audio_codec="aac",
                 audio=True,
                 threads=0,
-                preset="ultrafast",
-                ffmpeg_params=["-pix_fmt", "yuv420p"],
+                preset="veryfast",
+                bitrate="1000k", 
+                ffmpeg_params=["-pix_fmt", "yuv420p", "-b:a", "96k"],
                 temp_audiofile=temp_audio_path  # Use the guaranteed writable temp audio file
             )
 
