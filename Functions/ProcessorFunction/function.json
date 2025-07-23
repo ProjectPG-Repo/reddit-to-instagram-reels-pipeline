@@ -1,5 +1,5 @@
 {
-    "scriptFile": "ProcessorFunction.py",
+    "scriptFile": "VideoProcessor.py",
     "entryPoint": "main",
     "bindings": [
         {

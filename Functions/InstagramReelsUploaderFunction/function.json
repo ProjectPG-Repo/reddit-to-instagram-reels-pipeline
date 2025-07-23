@@ -1,5 +1,5 @@
 {
-    "scriptFile": "InstagramReelsUploaderFunction.py",
+    "scriptFile": "InstagramReelsUploader.py",
     "entryPoint": "main",
     "bindings": [
         {
