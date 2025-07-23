@@ -1,9 +1,9 @@
 {
-    "scriptFile": "FetcherFunction.py",
+    "scriptFile": "MirrorScraper.py",
     "entryPoint": "main",
     "bindings": [
         {
-            "name": "fetcherFunctionTimer",
+            "name": "MirrorScraperTimer",
             "type": "timerTrigger",
             "direction": "in",
             "schedule": "0 0 0,8,16 * * *"

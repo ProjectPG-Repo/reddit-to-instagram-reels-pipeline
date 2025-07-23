@@ -137,7 +137,7 @@ def sanitize_title(title):
         title = title.replace(char, '')
     return title.strip()
 
-def main(fetcherFunctionTimer: func.TimerRequest) -> None:
+def main(MirrorScraperTimer: func.TimerRequest) -> None:
     # Initialize Blob Service Client
     blob_service_client = initialize_blob_service(storage_connection_string)
     if not blob_service_client:
