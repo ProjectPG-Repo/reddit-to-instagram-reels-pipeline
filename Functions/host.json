@@ -13,9 +13,9 @@
   },
   "extensions": {
     "blobs": {
-      "maxDegreeOfParallelism": 1,
-      "batchSize": 1,
-      "pollingInterval": "00:00:05"
+      "maxDegreeOfParallelism": 5,
+      "batchSize": 5,
+      "pollingInterval": "00:00:02"
     }
   },
   "retry": {
