@@ -22,32 +22,34 @@ subreddit = reddit.subreddit('livestreamfail')
 def find_video_posts(subreddit, desired_video_count, container_client):
     """
     Find video posts in the subreddit.
-    
     Args:
         subreddit: The subreddit to search
         desired_video_count: How many video posts we want to find
         container_client: The inbound container to check the video hasn't already been processed
-        
     Returns:
         list: List of video posts found
     """
-    reddit_polling_interval = int(os.getenv('redditPollingInterval'))
-    poll_limit_hours = datetime.now(timezone.utc) - timedelta(hours=reddit_polling_interval)
+    # Track selected posts
     video_posts = []
+    # Get list of existing blob filenames to avoid duplicates
     existing_blobs = [blob.name.split('/')[-1] for blob in container_client.list_blobs()]
+    # Check the top posts of the day
     for post in subreddit.top(limit=20, time_filter='day'):
-        post_created_time = datetime.fromtimestamp(post.created_utc, tz=timezone.utc)
-        # Skip old, NSFW, or low-upvote posts
-        if post_created_time < poll_limit_hours or post.over_18 or post.score < 200:
+        # Skip NSFW or low-upvote posts
+        if post.over_18 or post.score < 200:
             continue
+        # Only accept livestream platform links
         if any(platform in post.url for platform in ["twitch.tv", "youtube.com", "kick.com"]):
             sanitized_title = sanitize_title(post.title)
             blob_name = f"{sanitized_title}.mp4"
+            # Skip if already uploaded
             if blob_name in existing_blobs:
                 logging.info(f"Skipping already processed post: {post.title}")
                 continue
+            # Select this post
             video_posts.append(post)
             logging.info(f"Selected post: {post.title} (Score: {post.score})")
+            # Stop if we've found enough
             if len(video_posts) >= desired_video_count:
                 break
     return video_posts
