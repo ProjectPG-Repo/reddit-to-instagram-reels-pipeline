@@ -1,12 +1,12 @@
 {
-    "scriptFile": "InstagramReelsUploaderFunction.py",
+    "scriptFile": "VideoProcessor.py",
     "entryPoint": "main",
     "bindings": [
         {
             "name": "blob",
             "type": "blobTrigger",
             "direction": "in",
-            "path": "outbound/{name}",
+            "path": "inbound/{name}",
             "connection": "AzureWebJobsStorage"
         }
     ]
