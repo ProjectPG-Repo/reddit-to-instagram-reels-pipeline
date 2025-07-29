@@ -4,14 +4,13 @@ import os
 import praw
 from azure.storage.blob import BlobServiceClient
 import tempfile
-import sys
+from yt_dlp import YoutubeDL
 import subprocess
-from moviepy.editor import VideoFileClip, AudioFileClip
+from moviepy import VideoFileClip, AudioFileClip
 
 
 storage_connection_string = os.getenv('AzureWebJobsStorage')
 inbound_container_name = os.getenv('inboundBlobStorage')
-
 
 reddit = praw.Reddit(
     client_id=os.getenv('RedditClientId'),
@@ -19,105 +18,8 @@ reddit = praw.Reddit(
     user_agent=os.getenv('RedditUser')
 )
 
-
-def download_reddit_stream(post_url, output_path, stream_type):
-    """
-    Download video or audio stream separately.
-    
-    Args:
-        post_url (str): Reddit post URL
-        output_path (str): Where to save file
-        stream_type (str): 'bestvideo' or 'bestaudio'
-    """
-    try:
-        logging.info(f"Downloading {stream_type} from {post_url} to {output_path} ...")
-        
-        cmd = [
-            sys.executable,
-            '-m', 'yt-dlp',
-            '-f', stream_type,
-            '-o', output_path,
-            post_url
-        ]
-        
-        result = subprocess.run(cmd, capture_output=True, text=True)
-        if result.returncode != 0:
-            logging.error(f"yt-dlp {stream_type} download failed: {result.stderr}")
-            raise Exception(f"yt-dlp {stream_type} failed: {result.stderr}")
-        logging.info(f"{stream_type} downloaded successfully as '{output_path}'")
-    except Exception as e:
-        logging.error(f"Failed to download {stream_type}: {e}")
-        raise
-
-
-def combine_audio_video(video_path, audio_path, output_path):
-    """
-    Combine separate video and audio files into a single MP4.
-    
-    Args:
-        video_path (str): Path to video-only file.
-        audio_path (str): Path to audio-only file.
-        output_path (str): Path for the combined output file.
-    """
-    logging.info(f"Combining video '{video_path}' and audio '{audio_path}' into '{output_path}'")
-    video_clip = VideoFileClip(video_path)
-    audio_clip = AudioFileClip(audio_path)
-    
-    final_clip = video_clip.set_audio(audio_clip)
-    final_clip.write_videofile(output_path, codec='libx264', audio_codec='aac')
-    
-    video_clip.close()
-    audio_clip.close()
-    final_clip.close()
-    logging.info("Combining complete.")
-
-
-def initialize_blob_service(connection_string):
-    """
-    Initialize the Azure Blob Service Client.
-    
-    Args:
-        connection_string (str): Azure Storage connection string.
-        
-    Returns:
-        BlobServiceClient: Initialized client or None if connection string missing.
-    """
-    if not connection_string:
-        logging.error("Azure Blob Storage connection string is missing.")
-        return None
-    return BlobServiceClient.from_connection_string(connection_string)
-
-
-def get_container_client(blob_service_client, container_name):
-    """
-    Get the container client for a specific container.
-    
-    Args:
-        blob_service_client (BlobServiceClient): Initialized Blob Service Client.
-        container_name (str): Name of the container.
-        
-    Returns:
-        ContainerClient: Client for the specified container.
-    """
-    return blob_service_client.get_container_client(container_name)
-
-
-def upload_to_blob(container_client, file_path, blob_name):
-    """
-    Upload a file to Azure Blob Storage.
-    
-    Args:
-        container_client (ContainerClient): Blob container client.
-        file_path (str): Local file path to upload.
-        blob_name (str): Name for the blob in storage.
-    """
-    try:
-        with open(file_path, "rb") as data:
-            container_client.upload_blob(name=blob_name, data=data, overwrite=True)
-        logging.info(f"File uploaded to blob storage as '{blob_name}'")
-    except Exception as e:
-        logging.error(f"Failed to upload file to blob storage: {e}")
-        raise
+# Hardcoded Reddit post URL for POC
+REDDIT_POST_URL = 'https://www.reddit.com/r/LivestreamFail/comments/1mcaaih/chess_streamer_tyler1_hosts_chess_esports_world/'
 
 
 def sanitize_title(title):
@@ -136,15 +38,85 @@ def sanitize_title(title):
     return title.strip()
 
 
+def download_reddit_stream(post_url, output_path, stream_type):
+    """
+    Download video or audio stream from Reddit using yt-dlp.
+    
+    Args:
+        post_url (str): Reddit post URL
+        output_path (str): Path to save the downloaded file
+        stream_type (str): 'bestvideo' or 'bestaudio'
+    """
+    logging.info(f"Downloading {stream_type} from {post_url}...")
+    
+    ydl_opts = {
+        'outtmpl': output_path,
+        'format': stream_type,
+        'http_headers': {
+            'User-Agent': 'Mozilla/5.0'
+        }
+    }
+    
+    try:
+        with YoutubeDL(ydl_opts) as ydl:
+            ydl.download([post_url])
+        logging.info(f"Downloaded {stream_type} to '{output_path}'")
+    except Exception as e:
+        logging.error(f"Failed to download {stream_type}: {e}")
+        raise
+
+
+def combine_audio_video(video_path, audio_path, output_path):
+    """
+    Combine video and audio files into a single MP4 file.
+    
+    Args:
+        video_path (str): Path to video file
+        audio_path (str): Path to audio file
+        output_path (str): Path for the combined output file
+    """
+    logging.info("Combining video and audio...")
+    
+    try:
+        with VideoFileClip(video_path) as video_clip, AudioFileClip(audio_path) as audio_clip:
+            final_clip = video_clip.with_audio(audio_clip)
+            final_clip.write_videofile(output_path, codec='libx264', audio_codec='aac', verbose=False, logger=None)
+            final_clip.close()
+        
+        logging.info(f"Final video saved as '{output_path}'")
+    except Exception as e:
+        logging.error(f"Failed to combine audio and video: {e}")
+        raise
+
+
+def initialize_blob_service(connection_string):
+    """Initialize the Blob Service Client."""
+    if not connection_string:
+        logging.error("Azure Blob Storage connection string is missing.")
+        return None
+    return BlobServiceClient.from_connection_string(connection_string)
+
+
+def get_container_client(blob_service_client, container_name):
+    """Get the container client."""
+    return blob_service_client.get_container_client(container_name)
+
+
+def upload_to_blob(container_client, file_path, blob_name):
+    """Upload a file to Azure Blob Storage."""
+    try:
+        with open(file_path, "rb") as data:
+            container_client.upload_blob(name=blob_name, data=data, overwrite=True)
+        logging.info(f"File uploaded to blob storage as '{blob_name}'")
+    except Exception as e:
+        logging.error(f"Failed to upload file to blob storage: {e}")
+        raise
+
+
 def main(RedditVideoScraperTimer: func.TimerRequest) -> None:
-    """
-    Azure Function entry point triggered by timer.
+    logging.info("Starting Reddit video scraper...")
     
-    Downloads a Reddit video, merges audio and video if separate,
-    and uploads the final video to Azure Blob Storage.
-    """
-    reddit_post_url = 'https://www.reddit.com/r/LivestreamFail/comments/1mcaaih/chess_streamer_tyler1_hosts_chess_esports_world/'
-    
+    # Initialize Blob Service Client
     blob_service_client = initialize_blob_service(storage_connection_string)
     if not blob_service_client:
         logging.error("Failed to initialize blob service.")
@@ -153,30 +125,33 @@ def main(RedditVideoScraperTimer: func.TimerRequest) -> None:
     inbound_container_client = get_container_client(blob_service_client, inbound_container_name)
     
     try:
-        submission = reddit.submission(url=reddit_post_url)
-        logging.info(f"Processing Reddit post: {submission.title} (ID: {submission.id})")
-        
+        # Get Reddit submission details
+        submission = reddit.submission(url=REDDIT_POST_URL)
         sanitized_title = sanitize_title(submission.title)
         blob_name = f"{sanitized_title}.mp4"
         
+        # Check if already processed
         existing_blobs = [blob.name.split('/')[-1] for blob in inbound_container_client.list_blobs()]
         if blob_name in existing_blobs:
-            logging.info(f"Video already processed: {submission.title}")
+            logging.info(f"Video already processed: {sanitized_title}")
             return
         
         with tempfile.TemporaryDirectory() as temp_dir:
             video_path = os.path.join(temp_dir, f"{submission.id}_video.mp4")
             audio_path = os.path.join(temp_dir, f"{submission.id}_audio.m4a")
-            output_path = os.path.join(temp_dir, f"{submission.id}_final.mp4")
+            final_output_path = os.path.join(temp_dir, f"{sanitized_title}.mp4")
             
-            download_reddit_stream(reddit_post_url, video_path, 'bestvideo')
-            download_reddit_stream(reddit_post_url, audio_path, 'bestaudio')
+            # Download video and audio streams
+            download_reddit_stream(REDDIT_POST_URL, video_path, 'bestvideo')
+            download_reddit_stream(REDDIT_POST_URL, audio_path, 'bestaudio')
             
-            combine_audio_video(video_path, audio_path, output_path)
+            # Combine audio and video
+            combine_audio_video(video_path, audio_path, final_output_path)
             
-            upload_to_blob(inbound_container_client, output_path, blob_name)
+            # Upload to blob storage
+            upload_to_blob(inbound_container_client, final_output_path, blob_name)
             
-            logging.info(f"Successfully processed and uploaded: {submission.title}")
+            logging.info(f"Successfully processed and uploaded: {sanitized_title}")
             
     except Exception as e:
         logging.error(f"Error processing Reddit video: {e}")
