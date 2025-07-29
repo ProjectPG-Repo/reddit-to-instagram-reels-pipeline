@@ -33,12 +33,8 @@ def download_reddit_video(post_url, output_path):
             'outtmpl': output_path,
             'format': 'bestvideo+bestaudio/best',
             'merge_output_format': 'mp4',
-            'postprocessors': [{
-                'key': 'FFmpegVideoConvertor',
-                'preferedformat': 'mp4',
-                'username': os.getenv('RedditUsername'),  
-                'password': os.getenv('RedditPassword'), 
-            }],
+            'username': os.getenv('RedditUsername'), 
+            'password': os.getenv('RedditPassword'),
             'http_headers': {
                 'User-Agent': 'Mozilla/5.0'
             }
