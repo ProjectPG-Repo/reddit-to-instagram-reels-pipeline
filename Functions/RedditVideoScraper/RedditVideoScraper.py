@@ -4,6 +4,7 @@ import os
 import praw
 from azure.storage.blob import BlobServiceClient
 import tempfile
+import sys
 import subprocess
 import re
 
@@ -32,7 +33,8 @@ def download_reddit_video(post_url, output_path):
         
         # Use subprocess to call yt-dlp directly as executable
         cmd = [
-            'yt-dlp',
+            sys.executable,
+            '-m', 'yt_dlp',
             '-f', 'bestvideo+bestaudio/best',
             '--merge-output-format', 'mp4',
             '-o', output_path,
