@@ -32,7 +32,7 @@ def download_reddit_video(post_url, output_path):
         
         # Use subprocess to call yt-dlp directly (like your working local script)
         cmd = [
-            'python', '-m', 'yt_dlp',
+            'python', '-m', 'yt-dlp',
             '-f', 'bestvideo+bestaudio/best',
             '--merge-output-format', 'mp4',
             '-o', output_path,
