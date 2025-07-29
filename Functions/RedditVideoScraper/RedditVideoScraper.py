@@ -54,7 +54,9 @@ def download_reddit_stream(post_url, output_path, stream_type):
         'format': stream_type,
         'http_headers': {
             'User-Agent': 'Mozilla/5.0'
-        }
+        },
+        'username': os.getenv('RedditUsername'),
+        'password': os.getenv('RedditPassword'),
     }
     
     try:
