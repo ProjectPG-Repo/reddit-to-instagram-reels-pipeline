@@ -1,0 +1,12 @@
+{
+    "scriptFile": "RedditVideoScraper.py",
+    "entryPoint": "main",
+    "bindings": [
+        {
+            "name": "RedditVideoScraperTimer",
+            "type": "timerTrigger",
+            "direction": "in",
+            "schedule": "0 0 */2 * * *"
+        }
+    ]
+}
