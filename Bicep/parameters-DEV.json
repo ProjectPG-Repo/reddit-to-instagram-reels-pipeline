@@ -72,8 +72,8 @@
           "value": "#LivestreamFail #StreamerDrama #EpicFails #GamingFails #TwitchMoments #ViralClips #StreamerFails #InternetDrama"
         },
         {
-          "name": "postPerDay",
-          "value": "3"
+          "name": "redditPollingInterval",
+          "value": "2"
         }
       ]
     }
