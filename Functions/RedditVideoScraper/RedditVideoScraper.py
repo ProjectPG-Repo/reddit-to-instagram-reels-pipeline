@@ -5,7 +5,6 @@ import praw
 from azure.storage.blob import BlobServiceClient
 import tempfile
 from yt_dlp import YoutubeDL
-import subprocess
 from moviepy import VideoFileClip, AudioFileClip
 
 
@@ -40,12 +39,12 @@ def sanitize_title(title):
 
 def download_reddit_stream(post_url, output_path, stream_type):
     """
-    Download video or audio stream from Reddit using yt-dlp.
+    Download video or audio stream from Reddit post using yt-dlp.
     
     Args:
         post_url (str): Reddit post URL
-        output_path (str): Path to save the downloaded file
-        stream_type (str): 'bestvideo' or 'bestaudio'
+        output_path (str): Path where to save the downloaded file
+        stream_type (str): Type of stream to download ('bestvideo' or 'bestaudio')
     """
     logging.info(f"Downloading {stream_type} from {post_url}...")
     
@@ -54,11 +53,8 @@ def download_reddit_stream(post_url, output_path, stream_type):
         'format': stream_type,
         'http_headers': {
             'User-Agent': 'Mozilla/5.0'
-        },
-        'username': os.getenv('RedditUsername'),
-        'password': os.getenv('RedditPassword'),
+        }
     }
-    
     try:
         with YoutubeDL(ydl_opts) as ydl:
             ydl.download([post_url])
@@ -70,7 +66,7 @@ def download_reddit_stream(post_url, output_path, stream_type):
 
 def combine_audio_video(video_path, audio_path, output_path):
     """
-    Combine video and audio files into a single MP4 file.
+    Combine separate video and audio files into a single MP4 file.
     
     Args:
         video_path (str): Path to video file
@@ -81,7 +77,7 @@ def combine_audio_video(video_path, audio_path, output_path):
     
     try:
         with VideoFileClip(video_path) as video_clip, AudioFileClip(audio_path) as audio_clip:
-            final_clip = video_clip.with_audio(audio_clip)
+            final_clip = video_clip.set_audio(audio_clip)
             final_clip.write_videofile(output_path, codec='libx264', audio_codec='aac', verbose=False, logger=None)
             final_clip.close()
         
@@ -116,7 +112,7 @@ def upload_to_blob(container_client, file_path, blob_name):
 
 
 def main(RedditVideoScraperTimer: func.TimerRequest) -> None:
-    logging.info("Starting Reddit video scraper...")
+    logging.info("RedditVideoScraper function started")
     
     # Initialize Blob Service Client
     blob_service_client = initialize_blob_service(storage_connection_string)
@@ -135,15 +131,16 @@ def main(RedditVideoScraperTimer: func.TimerRequest) -> None:
         # Check if already processed
         existing_blobs = [blob.name.split('/')[-1] for blob in inbound_container_client.list_blobs()]
         if blob_name in existing_blobs:
-            logging.info(f"Video already processed: {sanitized_title}")
+            logging.info(f"Video already exists in blob storage: {blob_name}")
             return
         
+        # Use temporary directory for file processing
         with tempfile.TemporaryDirectory() as temp_dir:
             video_path = os.path.join(temp_dir, f"{submission.id}_video.mp4")
             audio_path = os.path.join(temp_dir, f"{submission.id}_audio.m4a")
             final_output_path = os.path.join(temp_dir, f"{sanitized_title}.mp4")
             
-            # Download video and audio streams
+            # Download video and audio streams separately
             download_reddit_stream(REDDIT_POST_URL, video_path, 'bestvideo')
             download_reddit_stream(REDDIT_POST_URL, audio_path, 'bestaudio')
             
@@ -153,7 +150,7 @@ def main(RedditVideoScraperTimer: func.TimerRequest) -> None:
             # Upload to blob storage
             upload_to_blob(inbound_container_client, final_output_path, blob_name)
             
-            logging.info(f"Successfully processed and uploaded: {sanitized_title}")
+            logging.info(f"Successfully processed and uploaded: {submission.title}")
             
     except Exception as e:
         logging.error(f"Error processing Reddit video: {e}")
