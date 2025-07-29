@@ -4,7 +4,7 @@ import os
 import praw
 from azure.storage.blob import BlobServiceClient
 import tempfile
-from yt_dlp import YoutubeDL
+import subprocess
 import re
 
 
@@ -21,7 +21,7 @@ reddit = praw.Reddit(
 
 def download_reddit_video(post_url, output_path):
     """
-    Download a Reddit video using yt-dlp.
+    Download a Reddit video using yt-dlp subprocess (like your working local script).
     
     Args:
         post_url (str): Reddit post URL
@@ -29,19 +29,25 @@ def download_reddit_video(post_url, output_path):
     """
     try:
         logging.info(f"Downloading Reddit video from {post_url}...")
-        ydl_opts = {
-            'outtmpl': output_path,
-            'format': 'bestvideo+bestaudio/best',
-            'merge_output_format': 'mp4',
-            'username': os.getenv('RedditUsername'), 
-            'password': os.getenv('RedditPassword'),
-            'http_headers': {
-                'User-Agent': 'Mozilla/5.0'
-            }
-        }
-        with YoutubeDL(ydl_opts) as ydl:
-            ydl.download([post_url])
+        
+        # Use subprocess to call yt-dlp directly (like your working local script)
+        cmd = [
+            'python', '-m', 'yt_dlp',
+            '-f', 'bestvideo+bestaudio/best',
+            '--merge-output-format', 'mp4',
+            '-o', output_path,
+            post_url
+        ]
+        
+        logging.info("Running yt-dlp subprocess...")
+        result = subprocess.run(cmd, capture_output=True, text=True)
+        
+        if result.returncode == 0:
             logging.info(f"Reddit video downloaded successfully as '{output_path}'")
+        else:
+            logging.error(f"yt-dlp subprocess failed: {result.stderr}")
+            raise Exception(f"yt-dlp failed: {result.stderr}")
+            
     except Exception as e:
         logging.error(f"Failed to download Reddit video: {e}")
         raise
