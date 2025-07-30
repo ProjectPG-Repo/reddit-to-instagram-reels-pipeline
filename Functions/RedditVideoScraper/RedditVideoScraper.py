@@ -93,7 +93,7 @@ def combine_audio_video(video_path, audio_path, output_path):
     
     try:
         with VideoFileClip(video_path) as video_clip, AudioFileClip(audio_path) as audio_clip:
-            final_clip = video_clip.set_audio(audio_clip)
+            final_clip = video_clip.with_audio(audio_clip)
             final_clip.write_videofile(output_path, codec='libx264', audio_codec='aac', verbose=False, logger=None)
             final_clip.close()
         
