@@ -118,6 +118,8 @@ def combine_audio_video(video_path, audio_path, output_path):
                 remove_temp=True,
                 audio=True,
                 threads=0,
+                preset="veryfast",
+                bitrate="2000k", 
                 ffmpeg_params=["-pix_fmt", "yuv420p", "-b:a", "96k"],
                 temp_audiofile=temp_audio_path  # Use the guaranteed writable temp audio file
             )
