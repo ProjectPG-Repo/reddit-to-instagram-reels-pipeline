@@ -59,6 +59,10 @@
           "value": "font"
         },
         {
+          "name": "cookieBlobStorage",
+          "value": "cookies"
+        },
+        {
           "name": "OpenAIModel",
           "value": "gpt-35-turbo"
         },

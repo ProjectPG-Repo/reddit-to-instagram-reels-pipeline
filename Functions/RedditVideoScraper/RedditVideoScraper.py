@@ -10,6 +10,7 @@ from moviepy import VideoFileClip, AudioFileClip
 
 storage_connection_string = os.getenv('AzureWebJobsStorage')
 inbound_container_name = os.getenv('inboundBlobStorage')
+cookie_container_name = os.getenv('cookieBlobStorage')
 
 reddit = praw.Reddit(
     client_id=os.getenv('RedditClientId'),
@@ -36,8 +37,22 @@ def sanitize_title(title):
         title = title.replace(char, '')
     return title.strip()
 
+def download_cookie_file(blob_service_client):
+    """
+    Downloads the reddit_cookies.txt file from the 'cookies' container to a local temp path.
+    """
+    try:
+        cookie_blob = blob_service_client.get_blob_client(container=cookie_container_name, blob="reddit_cookies.txt")
+        local_cookie_path = os.path.join(tempfile.gettempdir(), "reddit_cookies.txt")
+        with open(local_cookie_path, "wb") as f:
+            f.write(cookie_blob.download_blob().readall())
+        logging.info(f"Downloaded reddit_cookies.txt to {local_cookie_path}")
+        return local_cookie_path
+    except Exception as e:
+        logging.error(f"Failed to download cookie file from blob: {e}")
+        raise
 
-def download_reddit_stream(post_url, output_path, stream_type):
+def download_reddit_stream(post_url, output_path, stream_type, cookie_file_path):
     """
     Download video or audio stream from Reddit post using yt-dlp.
     
@@ -51,6 +66,7 @@ def download_reddit_stream(post_url, output_path, stream_type):
     ydl_opts = {
         'outtmpl': output_path,
         'format': stream_type,
+        'cookiefile': cookie_file_path,
         'http_headers': {
             'User-Agent': 'Mozilla/5.0'
         }
@@ -139,10 +155,12 @@ def main(RedditVideoScraperTimer: func.TimerRequest) -> None:
             video_path = os.path.join(temp_dir, f"{submission.id}_video.mp4")
             audio_path = os.path.join(temp_dir, f"{submission.id}_audio.m4a")
             final_output_path = os.path.join(temp_dir, f"{sanitized_title}.mp4")
+
+            cookie_file_path = download_cookie_file(blob_service_client)
             
             # Download video and audio streams separately
-            download_reddit_stream(REDDIT_POST_URL, video_path, 'bestvideo')
-            download_reddit_stream(REDDIT_POST_URL, audio_path, 'bestaudio')
+            download_reddit_stream(REDDIT_POST_URL, video_path, 'bestvideo', cookie_file_path)
+            download_reddit_stream(REDDIT_POST_URL, audio_path, 'bestaudio', cookie_file_path)
             
             # Combine audio and video
             combine_audio_video(video_path, audio_path, final_output_path)
