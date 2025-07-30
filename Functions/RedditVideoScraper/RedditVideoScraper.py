@@ -4,9 +4,15 @@ import os
 import praw
 from azure.storage.blob import BlobServiceClient
 import tempfile
+import uuid
+import shutil
 from yt_dlp import YoutubeDL
 from moviepy import VideoFileClip, AudioFileClip
 
+# Create a unique temporary directory for this invocation (following the working example)
+TEMP_DIR = tempfile.mkdtemp(prefix=f"reddit_scraper_{uuid.uuid4().hex}_")
+os.environ["IMAGEIO_TEMP"] = TEMP_DIR
+os.environ["TMPDIR"] = TEMP_DIR
 
 storage_connection_string = os.getenv('AzureWebJobsStorage')
 inbound_container_name = os.getenv('inboundBlobStorage')
@@ -39,11 +45,11 @@ def sanitize_title(title):
 
 def download_cookie_file(blob_service_client):
     """
-    Downloads the reddit_cookies.txt file from the 'cookies' container to a local temp path.
+    Downloads the reddit_cookies.txt file from the 'cookies' container to the temp directory.
     """
     try:
         cookie_blob = blob_service_client.get_blob_client(container=cookie_container_name, blob="reddit_cookies.txt")
-        local_cookie_path = os.path.join(tempfile.gettempdir(), "reddit_cookies.txt")
+        local_cookie_path = os.path.join(TEMP_DIR, "reddit_cookies.txt")
         with open(local_cookie_path, "wb") as f:
             f.write(cookie_blob.download_blob().readall())
         logging.info(f"Downloaded reddit_cookies.txt to {local_cookie_path}")
@@ -60,6 +66,7 @@ def download_reddit_stream(post_url, output_path, stream_type, cookie_file_path)
         post_url (str): Reddit post URL
         output_path (str): Path where to save the downloaded file
         stream_type (str): Type of stream to download ('bestvideo' or 'bestaudio')
+        cookie_file_path (str): Path to cookie file
     """
     logging.info(f"Downloading {stream_type} from {post_url}...")
     
@@ -69,7 +76,11 @@ def download_reddit_stream(post_url, output_path, stream_type, cookie_file_path)
         'cookiefile': cookie_file_path,
         'http_headers': {
             'User-Agent': 'Mozilla/5.0'
-        }
+        },
+        # Force yt-dlp to use our temp directory
+        'cachedir': TEMP_DIR,
+        'writesubtitles': False,
+        'writeautomaticsub': False,
     }
     try:
         with YoutubeDL(ydl_opts) as ydl:
@@ -92,9 +103,26 @@ def combine_audio_video(video_path, audio_path, output_path):
     logging.info("Combining video and audio...")
     
     try:
+        # Create temp audio file in our controlled temp directory (following working example pattern)
+        with tempfile.NamedTemporaryFile(suffix='.m4a', delete=False, dir=TEMP_DIR) as temp_audio:
+            temp_audio_path = temp_audio.name
+        
         with VideoFileClip(video_path) as video_clip, AudioFileClip(audio_path) as audio_clip:
             final_clip = video_clip.with_audio(audio_clip)
-            final_clip.write_videofile(output_path, codec='libx264', audio_codec='aac')
+            
+            # Use the same parameters as the working example
+            final_clip.write_videofile(
+                output_path, 
+                codec='libx264', 
+                audio_codec='aac',
+                remove_temp=True,
+                audio=True,
+                threads=0,
+                preset="veryfast",
+                bitrate="1000k", 
+                ffmpeg_params=["-pix_fmt", "yuv420p", "-b:a", "96k"],
+                temp_audiofile=temp_audio_path  # Use the guaranteed writable temp audio file
+            )
             final_clip.close()
         
         logging.info(f"Final video saved as '{output_path}'")
@@ -130,15 +158,15 @@ def upload_to_blob(container_client, file_path, blob_name):
 def main(RedditVideoScraperTimer: func.TimerRequest) -> None:
     logging.info("RedditVideoScraper function started")
     
-    # Initialize Blob Service Client
-    blob_service_client = initialize_blob_service(storage_connection_string)
-    if not blob_service_client:
-        logging.error("Failed to initialize blob service.")
-        return
-
-    inbound_container_client = get_container_client(blob_service_client, inbound_container_name)
-    
     try:
+        # Initialize Blob Service Client
+        blob_service_client = initialize_blob_service(storage_connection_string)
+        if not blob_service_client:
+            logging.error("Failed to initialize blob service.")
+            return
+
+        inbound_container_client = get_container_client(blob_service_client, inbound_container_name)
+        
         # Get Reddit submission details
         submission = reddit.submission(url=REDDIT_POST_URL)
         sanitized_title = sanitize_title(submission.title)
@@ -150,26 +178,37 @@ def main(RedditVideoScraperTimer: func.TimerRequest) -> None:
             logging.info(f"Video already exists in blob storage: {blob_name}")
             return
         
-        # Use temporary directory for file processing
-        with tempfile.TemporaryDirectory() as temp_dir:
-            video_path = os.path.join(temp_dir, f"{submission.id}_video.mp4")
-            audio_path = os.path.join(temp_dir, f"{submission.id}_audio.m4a")
-            final_output_path = os.path.join(temp_dir, f"{sanitized_title}.mp4")
+        logging.info(f"Using temporary directory: {TEMP_DIR}")
+        
+        # Define file paths in temp directory
+        video_path = os.path.join(TEMP_DIR, f"{submission.id}_video.mp4")
+        audio_path = os.path.join(TEMP_DIR, f"{submission.id}_audio.m4a")
+        final_output_path = os.path.join(TEMP_DIR, f"{sanitized_title}.mp4")
 
-            cookie_file_path = download_cookie_file(blob_service_client)
-            
-            # Download video and audio streams separately
-            download_reddit_stream(REDDIT_POST_URL, video_path, 'bestvideo', cookie_file_path)
-            download_reddit_stream(REDDIT_POST_URL, audio_path, 'bestaudio', cookie_file_path)
-            
-            # Combine audio and video
-            combine_audio_video(video_path, audio_path, final_output_path)
-            
-            # Upload to blob storage
-            upload_to_blob(inbound_container_client, final_output_path, blob_name)
-            
-            logging.info(f"Successfully processed and uploaded: {submission.title}")
-            
+        # Ensure directories exist
+        os.makedirs(os.path.dirname(video_path), exist_ok=True)
+        os.makedirs(os.path.dirname(audio_path), exist_ok=True)
+        os.makedirs(os.path.dirname(final_output_path), exist_ok=True)
+
+        cookie_file_path = download_cookie_file(blob_service_client)
+        
+        # Download video and audio streams separately
+        download_reddit_stream(REDDIT_POST_URL, video_path, 'bestvideo', cookie_file_path)
+        download_reddit_stream(REDDIT_POST_URL, audio_path, 'bestaudio', cookie_file_path)
+        
+        # Combine audio and video
+        combine_audio_video(video_path, audio_path, final_output_path)
+        
+        # Upload to blob storage
+        upload_to_blob(inbound_container_client, final_output_path, blob_name)
+        
+        logging.info(f"Successfully processed and uploaded: {submission.title}")
+        
     except Exception as e:
         logging.error(f"Error processing Reddit video: {e}")
         raise
+        
+    finally:
+        # Cleanup the temporary directory (following the working example)
+        logging.info(f"Cleaning up temporary directory: {TEMP_DIR}")
+        shutil.rmtree(TEMP_DIR, ignore_errors=True)
