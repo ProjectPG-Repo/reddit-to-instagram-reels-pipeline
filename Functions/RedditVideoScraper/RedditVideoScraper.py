@@ -8,6 +8,7 @@ import uuid
 import shutil
 from yt_dlp import YoutubeDL
 from moviepy import VideoFileClip, AudioFileClip
+from moviepy.video.fx.Resize import Resize
 
 # Create a unique temporary directory for this invocation (following the working example)
 TEMP_DIR = tempfile.mkdtemp(prefix=f"reddit_scraper_{uuid.uuid4().hex}_")
@@ -110,7 +111,8 @@ def combine_audio_video(video_path, audio_path, output_path):
         with VideoFileClip(video_path) as video_clip, AudioFileClip(audio_path) as audio_clip:
             final_clip = video_clip.with_audio(audio_clip)
 
-            final_clip = final_clip.resize(newsize=(1280, 720))
+            resizer = Resize(newsize=(1280, 720))
+            final_clip = resizer(final_clip)
             
             # Use the same parameters as the working example
             final_clip.write_videofile(
