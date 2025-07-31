@@ -212,6 +212,13 @@ def main(RedditVideoScraperTimer: func.TimerRequest) -> None:
                     with VideoFileClip(video_path) as clip:
                         if clip.duration > 70:  # 1 minute 10 seconds
                             logging.info(f"Skipping '{submission.title}' because video is longer than 1 minute 10 seconds ({clip.duration:.2f} seconds).")
+                            # Add dummy mp4 file to the inbound blob container with the name of the video that is too long to prevent pipeline
+                            dummy_file_path = os.path.join(TEMP_DIR, "dummy.mp4")
+                            with open(dummy_file_path, "wb") as dummy_file:
+                                dummy_file.write(b'\x00\x00\x00\x18ftypmp42\x00\x00\x00\x00mp42mp41')  # Minimal MP4 file header
+
+                            upload_to_blob(inbound_container_client, dummy_file_path, blob_name)
+                            logging.info(f"Uploaded dummy file for long video: {blob_name}")
                             continue
                 except Exception as e:
                     logging.error(f"Could not check duration for video '{submission.title}': {e}")
