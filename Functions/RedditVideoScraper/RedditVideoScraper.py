@@ -25,10 +25,6 @@ reddit = praw.Reddit(
     user_agent=os.getenv('RedditUser')
 )
 
-# Hardcoded Reddit post URL for POC
-REDDIT_POST_URL = 'https://www.reddit.com/r/LivestreamFail/comments/1mcaaih/chess_streamer_tyler1_hosts_chess_esports_world/'
-
-
 def sanitize_title(title):
     """
     Sanitize the title for use as a filename.
@@ -169,49 +165,63 @@ def main(RedditVideoScraperTimer: func.TimerRequest) -> None:
             return
 
         inbound_container_client = get_container_client(blob_service_client, inbound_container_name)
-        
-        # Get Reddit submission details
-        submission = reddit.submission(url=REDDIT_POST_URL)
-        sanitized_title = sanitize_title(submission.title)
-        blob_name = f"{sanitized_title}.mp4"
-        
-        # Check if already processed
         existing_blobs = [blob.name.split('/')[-1] for blob in inbound_container_client.list_blobs()]
-        if blob_name in existing_blobs:
-            logging.info(f"Video already exists in blob storage: {blob_name}")
-            return
-        
-        logging.info(f"Using temporary directory: {TEMP_DIR}")
-        
-        # Define file paths in temp directory
-        video_path = os.path.join(TEMP_DIR, f"{submission.id}_video.mp4")
-        audio_path = os.path.join(TEMP_DIR, f"{submission.id}_audio.m4a")
-        final_output_path = os.path.join(TEMP_DIR, f"{sanitized_title}.mp4")
 
-        # Ensure directories exist
-        os.makedirs(os.path.dirname(video_path), exist_ok=True)
-        os.makedirs(os.path.dirname(audio_path), exist_ok=True)
-        os.makedirs(os.path.dirname(final_output_path), exist_ok=True)
+        # Scrape top 20 posts from the day
+        posts = reddit.subreddit("livestreamfail").top(limit=20, time_filter="day")
 
-        cookie_file_path = download_cookie_file(blob_service_client)
-        
-        # Download video and audio streams separately
-        download_reddit_stream(REDDIT_POST_URL, video_path, 'bestvideo', cookie_file_path)
-        download_reddit_stream(REDDIT_POST_URL, audio_path, 'bestaudio', cookie_file_path)
-        
-        # Combine audio and video
-        combine_audio_video(video_path, audio_path, final_output_path)
-        
-        # Upload to blob storage
-        upload_to_blob(inbound_container_client, final_output_path, blob_name)
-        
-        logging.info(f"Successfully processed and uploaded: {submission.title}")
-        
+        # Track how many videos we've processed
+        processed_count = 0
+        max_count = 5  # Maximum number of v.redd.it videos to process
+
+        for submission in posts:
+            if processed_count >= max_count:
+                break
+
+            # Skip NSFW or low-score posts
+            if submission.over_18 or submission.score < 200:
+                continue
+
+            # Skip non-v.redd.it posts
+            if "v.redd.it" not in submission.url:
+                continue
+
+            sanitized_title = sanitize_title(submission.title)
+            blob_name = f"{sanitized_title}.mp4"
+
+            # Skip if already uploaded
+            if blob_name in existing_blobs:
+                logging.info(f"Skipping already processed post: {submission.title}")
+                continue
+
+            logging.info(f"Processing: {submission.title}")
+
+            try:
+                # Setup paths
+                video_path = os.path.join(TEMP_DIR, f"{submission.id}_video.mp4")
+                audio_path = os.path.join(TEMP_DIR, f"{submission.id}_audio.m4a")
+                final_output_path = os.path.join(TEMP_DIR, f"{sanitized_title}.mp4")
+
+                cookie_file_path = download_cookie_file(blob_service_client)
+
+                # Download and combine streams
+                download_reddit_stream(submission.url, video_path, 'bestvideo', cookie_file_path)
+                download_reddit_stream(submission.url, audio_path, 'bestaudio', cookie_file_path)
+                combine_audio_video(video_path, audio_path, final_output_path)
+
+                # Upload final video
+                upload_to_blob(inbound_container_client, final_output_path, blob_name)
+                logging.info(f"Successfully uploaded: {blob_name}")
+
+                processed_count += 1
+
+            except Exception as e:
+                logging.error(f"Error processing post '{submission.title}': {e}")
+
     except Exception as e:
-        logging.error(f"Error processing Reddit video: {e}")
+        logging.error(f"Fatal error in RedditVideoScraper: {e}")
         raise
-        
+
     finally:
-        # Cleanup the temporary directory (following the working example)
         logging.info(f"Cleaning up temporary directory: {TEMP_DIR}")
         shutil.rmtree(TEMP_DIR, ignore_errors=True)
