@@ -206,6 +206,17 @@ def main(RedditVideoScraperTimer: func.TimerRequest) -> None:
 
                 # Download and combine streams
                 download_reddit_stream(submission.url, video_path, 'bestvideo', cookie_file_path)
+
+                # Check video duration
+                try:
+                    with VideoFileClip(video_path) as clip:
+                        if clip.duration > 70:  # 1 minute 10 seconds
+                            logging.info(f"Skipping '{submission.title}' because video is longer than 1 minute 10 seconds ({clip.duration:.2f} seconds).")
+                            continue
+                except Exception as e:
+                    logging.error(f"Could not check duration for video '{submission.title}': {e}")
+                    continue
+
                 download_reddit_stream(submission.url, audio_path, 'bestaudio', cookie_file_path)
                 combine_audio_video(video_path, audio_path, final_output_path)
 
