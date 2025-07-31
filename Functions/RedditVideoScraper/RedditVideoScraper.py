@@ -111,9 +111,8 @@ def combine_audio_video(video_path, audio_path, output_path):
         with VideoFileClip(video_path) as video_clip, AudioFileClip(audio_path) as audio_clip:
             final_clip = video_clip.with_audio(audio_clip)
 
-            resizer = Resize(newsize=(1280, 720))
-            final_clip = resizer(final_clip)
-            
+            final_clip = final_clip.resize((1280, 720))
+
             # Use the same parameters as the working example
             final_clip.write_videofile(
                 output_path, 
