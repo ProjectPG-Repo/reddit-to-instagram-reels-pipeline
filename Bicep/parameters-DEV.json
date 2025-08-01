@@ -29,6 +29,9 @@
     "logoBlobStorageName": {
       "value": "logo"
     },
+    "cookieBlobStorageName": {
+      "value": "cookies"
+    },
     "appSettings": {
       "value": [
         {
@@ -54,6 +57,10 @@
         {
           "name": "fontBlobStorage",
           "value": "font"
+        },
+        {
+          "name": "cookieBlobStorage",
+          "value": "cookies"
         },
         {
           "name": "OpenAIModel",
