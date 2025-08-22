@@ -6,13 +6,11 @@ import requests
 
 GRAPH_BASE = "https://graph.facebook.com"
 
-
 def format_timestamp(ts):
     try:
         return datetime.fromtimestamp(ts).strftime("%Y-%m-%d %H:%M:%S")
     except:
         return "Invalid timestamp"
-
 
 def main(req: func.HttpRequest) -> func.HttpResponse:
     logging.info("FB/IG token inspection function invoked.")
