@@ -18,6 +18,7 @@ os.environ["TMPDIR"] = TEMP_DIR
 storage_connection_string = os.getenv('AzureWebJobsStorage')
 inbound_container_name = os.getenv('inboundBlobStorage')
 cookie_container_name = os.getenv('cookieBlobStorage')
+already_processed_container_name = os.getenv('alreadyprocessedBlobStorage')
 
 reddit = praw.Reddit(
     client_id=os.getenv('RedditClientId'),
@@ -165,7 +166,8 @@ def main(RedditVideoScraperTimer: func.TimerRequest) -> None:
             return
 
         inbound_container_client = get_container_client(blob_service_client, inbound_container_name)
-        existing_blobs = [blob.name.split('/')[-1] for blob in inbound_container_client.list_blobs()]
+        already_processed_container_client = get_container_client(blob_service_client, already_processed_container_name)
+        existing_blobs = [blob.name.split('/')[-1] for blob in already_processed_container_client.list_blobs()]
 
         # Scrape top 20 posts from the day
         posts = reddit.subreddit("livestreamfail").top(limit=20, time_filter="day")
@@ -188,11 +190,16 @@ def main(RedditVideoScraperTimer: func.TimerRequest) -> None:
 
             sanitized_title = sanitize_title(submission.title)
             blob_name = f"{sanitized_title}.mp4"
+            already_processed_blob_name =f"{sanitized_title}.txt"
 
             # Skip if already uploaded
-            if blob_name in existing_blobs:
+            if already_processed_blob_name in existing_blobs:
                 logging.info(f"Skipping already processed post: {submission.title}")
                 continue
+            else:
+                # Upload the txt file to the alreadyprocessed container
+                already_processed_blob_client = already_processed_container_client.get_blob_client(already_processed_blob_name)
+                already_processed_blob_client.upload_blob(b"", overwrite=True)
 
             logging.info(f"Processing: {submission.title}")
 

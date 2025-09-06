@@ -180,7 +180,7 @@ def main(MirrorScraperTimer: func.TimerRequest) -> None:
                 # Upload the video to Azure Blob Storage
                 upload_to_blob(inbound_container_client, video_file_path, blob_name)
 
-                # Upload the txt file already processed container
+                # Upload the txt file to the alreadyprocessed container
                 already_processed_blob_client = already_processed_container_client.get_blob_client(already_processed_blob_name)
                 already_processed_blob_client.upload_blob(b"", overwrite=True)
                 
