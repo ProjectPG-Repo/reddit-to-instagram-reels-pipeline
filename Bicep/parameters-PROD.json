@@ -20,6 +20,9 @@
     "inboundBlobStorageName": {
       "value": "inbound"
     },
+    "alreadyProcessedBlobStorageName": {
+      "value": "alreadyProcessed"
+    },
     "outboundBlobStorageName": {
       "value": "outbound"
     },

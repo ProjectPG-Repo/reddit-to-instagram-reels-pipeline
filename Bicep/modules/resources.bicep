@@ -5,6 +5,7 @@ param keyReferences array
 param appSettings array  
 param logAnalyticsWorkspaceName string
 param inboundBlobStorageName string
+param alreadyProcessedBlobStorageName string
 param outboundBlobStorageName string
 param fontBlobStorageName string
 param logoBlobStorageName string
@@ -77,6 +78,15 @@ resource inboundContainer 'Microsoft.Storage/storageAccounts/blobServices/contai
   }
 }
 
+// Blob Container: 'alreadyProcessed'
+resource alreadyProcessedContainer 'Microsoft.Storage/storageAccounts/blobServices/containers@2021-04-01' = {
+  parent: blobService  // Set the Blob Service as the parent
+  name: alreadyProcessedBlobStorageName  // Just specify the container name
+  properties: {
+    publicAccess: 'Blob'  // Optional: Control public access (None, Blob, or Container)
+  }
+}
+
 // Blob Container: 'outbound'
 resource outboundContainer 'Microsoft.Storage/storageAccounts/blobServices/containers@2021-04-01' = {
   parent: blobService  // Set the Blob Service as the parent
@@ -122,7 +132,7 @@ resource storageLifecyclePolicy 'Microsoft.Storage/storageAccounts/managementPol
       rules: [
         {
           enabled: true
-          name: 'DeleteBlobsOlderThan24HoursOutbound'
+          name: 'DeleteBlobsOlderThan24HoursInbound'
           type: 'Lifecycle'
           definition: {
             actions: {
@@ -137,7 +147,7 @@ resource storageLifecyclePolicy 'Microsoft.Storage/storageAccounts/managementPol
                 'blockBlob'
               ]
               prefixMatch: [
-                '${outboundBlobStorageName}/'  // Match the blobs in the outbound container
+                '${inboundBlobStorageName}/'  // Match the blobs in the outbound container
               ]
             }
           }
@@ -159,7 +169,29 @@ resource storageLifecyclePolicy 'Microsoft.Storage/storageAccounts/managementPol
                 'blockBlob'
               ]
               prefixMatch: [
-                '${inboundBlobStorageName}/'  // Match the blobs in the outbound container
+                '${alreadyProcessedBlobStorageName}/'  // Match the blobs in the outbound container
+              ]
+            }
+          }
+        }
+        {
+          enabled: true
+          name: 'DeleteBlobsOlderThan24HoursOutbound'
+          type: 'Lifecycle'
+          definition: {
+            actions: {
+              baseBlob: {
+                delete: {
+                  daysAfterModificationGreaterThan: 1
+                }
+              }
+            }
+            filters: {
+              blobTypes: [
+                'blockBlob'
+              ]
+              prefixMatch: [
+                '${outboundBlobStorageName}/'  // Match the blobs in the outbound container
               ]
             }
           }
