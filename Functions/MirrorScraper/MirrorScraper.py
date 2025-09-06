@@ -10,7 +10,7 @@ from datetime import datetime, timedelta, timezone
 
 storage_connection_string = os.getenv('AzureWebJobsStorage')
 inbound_container_name = os.getenv('inboundBlobStorage')
-already_processed_container_name = os.getenv('alreadyprocessed')
+already_processed_container_name = os.getenv('alreadyProcessedBlobStorageName')
 
 reddit = praw.Reddit(
     client_id=os.getenv('RedditClientId'),
@@ -26,7 +26,7 @@ def find_video_posts(subreddit, desired_video_count, container_client):
     Args:
         subreddit: The subreddit to search
         desired_video_count: How many video posts we want to find
-        container_client: The inbound container to check the video hasn't already been processed
+        container_client: The already processed container (with .txt markers) used to check if a video was processed
     Returns:
         list: List of video posts found
     """
@@ -42,7 +42,7 @@ def find_video_posts(subreddit, desired_video_count, container_client):
         # Only accept livestream platform links
         if any(platform in post.url for platform in ["twitch.tv", "youtube.com", "kick.com"]):
             sanitized_title = sanitize_title(post.title)
-            blob_name = f"{sanitized_title}.mp4"
+            blob_name = f"{sanitized_title}.txt"
             # Skip if already uploaded
             if blob_name in existing_blobs:
                 logging.info(f"Skipping already processed post: {post.title}")
@@ -151,7 +151,7 @@ def main(MirrorScraperTimer: func.TimerRequest) -> None:
     already_processed_container_client = get_container_client(blob_service_client, already_processed_container_name)
     
     # Return just the most popular video in the last x hours
-    posts = find_video_posts(subreddit, desired_video_count=5, container_client=inbound_container_client)
+    posts = find_video_posts(subreddit, desired_video_count=5, container_client=already_processed_container_client)
     if not posts:
         logging.warning("No video posts found.")
         return
