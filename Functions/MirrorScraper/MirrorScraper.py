@@ -10,7 +10,7 @@ from datetime import datetime, timedelta, timezone
 
 storage_connection_string = os.getenv('AzureWebJobsStorage')
 inbound_container_name = os.getenv('inboundBlobStorage')
-already_processed_container_name = os.getenv('alreadyProcessedBlobStorageName')
+already_processed_container_name = os.getenv('alreadyprocessedBlobStorage')
 
 reddit = praw.Reddit(
     client_id=os.getenv('RedditClientId'),
