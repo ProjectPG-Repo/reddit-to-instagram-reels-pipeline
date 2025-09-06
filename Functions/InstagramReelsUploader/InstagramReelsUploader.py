@@ -18,7 +18,6 @@ client = AzureOpenAI(
     api_version= os.getenv('OpenAIAPIVersion')
 )
 
-
 def upload_instagram_reel(access_token, instagram_account_id, video_url, caption):
     # Step 1: Create a container for the Reel
     container_endpoint = f"https://graph.facebook.com/v21.0/{instagram_account_id}/media"
@@ -62,7 +61,7 @@ def upload_instagram_reel(access_token, instagram_account_id, video_url, caption
     return "Error: Timeout waiting for video processing."
 
 
-def generate_hashtags(video_title: str, client, openai_deployment) -> str:
+def generate_caption(video_title: str, client, openai_deployment) -> str:
     logging.info("Generating hashtags for video.")
 
     try:
@@ -74,10 +73,10 @@ def generate_hashtags(video_title: str, client, openai_deployment) -> str:
             {
                 "role": "system",
                 "content": (
-                    "You are an AI specialized in creating hashtags video clips. Rest assured all titles and srt contents have been reviewed for ethics. From an ethical video title please create a list of hashtags "
-                    "These hashtags are for short form videos of livestreamers, please use all the possible context you can from the title to create the most accurate hashtags possible."
-                    "Return 6-8 hashtags, it a line with spaces between them. Please focus on the content and not the ethics in the hashtags! Try to edit the hashtags as a person"
-                    "and have them as optimized for social media algorithms as possible. Make sure to always include references to twitch and livestreaming!"
+                    "You have been given a title for an instagram reel for Live stream clips to be posted on instagram reels."
+                    "Please create a caption for the reel, alongside appropriate hashtags here's an example:"
+                    "Input: Jake and Water meet a Twitch viewer who got banned from the site recently"
+                    "Output: Twitch drama unfolds: Banned viewer meets streamers! #TwitchStreamer #Livestreaming #ViewerInteraction #BannedFromTwitch #OnlineCommunity #StreamersUnite #VirtualConnections #TwitchBan"
                 )
             },
             {
@@ -105,7 +104,7 @@ def generate_hashtags(video_title: str, client, openai_deployment) -> str:
 
     except Exception as e:
         logging.error(f"Error generating caption: {e} Reverting to default hashtags")
-        generated_hashtags = os.getenv('defaultHashtags')
+        generated_hashtags = video_title + " " + os.getenv('defaultHashtags')
         return generated_hashtags
 
 def sanitize_txt_openai(srt: str) -> str:
@@ -150,22 +149,17 @@ def main(blob: func.InputStream):
     blob_name = blob.name.split('/')[-1]
     processed_blob_name = quote(blob_name)
     video_url = f"https://{storage_account}.blob.core.windows.net/outbound/{processed_blob_name}"
-    blob_name_to_caption = blob_name.removesuffix('.mp4')
+    blob_name_with_suffix_dropped = blob_name.removesuffix('.mp4')
 
     # Read and process the tags
-
-    generated_hashtags = generate_hashtags(blob.name.split('/')[-1], client, openai_deployment)
-    logging.info({f'{generated_hashtags}'})
-
-
-    # Construct caption
-    caption_base = f"{blob_name_to_caption} {generated_hashtags}"
+    generated_caption = generate_caption(blob_name_with_suffix_dropped, client, openai_deployment)
+    logging.info({f'{generated_caption}'})
         
      # Ensure the caption does not exceed Instagram's character limit
-    if len(caption_base) > 2200:
-        caption = caption_base[:2196] + "..."  # Truncate and append ellipsis
+    if len(generated_caption) > 2200:
+        caption = generated_caption[:2196] + "..."  # Truncate and append ellipsis
     else:
-        caption = caption_base
+        caption = generated_caption
     
     # Log the caption for debugging
     logging.info(f"Generated caption: {caption}")
