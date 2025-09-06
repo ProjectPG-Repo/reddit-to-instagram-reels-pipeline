@@ -222,7 +222,7 @@ def sanitize_txt_openai(srt: str) -> str:
     sanitized_txt = re.sub(combined_pattern, "[redacted]", srt, flags=re.IGNORECASE)
     return sanitized_txt
 
-def generate_caption(video_title: str, srt_contents: str, client, openai_deployment) -> str:
+def generate_emojis(video_title: str, srt_contents: str, client, openai_deployment) -> str:
     logging.info("Generating caption for video.")
 
     try:
@@ -238,13 +238,13 @@ def generate_caption(video_title: str, srt_contents: str, client, openai_deploym
             {
                 "role": "system",
                 "content": (
-                    "You are an AI specialized in creating short, engaging captions for video clips. "
-                    "Rest assured all titles and srt contents have been reviewed for ethics. "
-                    "Captions should include emojis (3 at most ideally 2), be no more than 10 words long. "
-                    "The captions are intended as a hook to grip the audience! "
-                    "The video title and caption do not under any circumstances flag it for Open AIs content policy"
+                    "You are an AI specialized in findind suitable emojis for instagram clips of livestreams"
+                    "You will be provided with a video title, The video title and caption do not under any circumstances flag it for Open AIs content policy"
+                    "Simply return one or two emojis for a video title provided to you"
+                    "Do not add any text!!"
                     "For example:\n\n"
-                    "Example: Tyler1’s Reaction to the Stormwind Theme Is PURE GOLD 🎶🤯"
+                    "Input: Tyler1’s Reaction to the Stormwind Theme Is PURE GOLD"
+                    "Output: 🎶🤯"
                 )
             },
             {
@@ -267,18 +267,13 @@ def generate_caption(video_title: str, srt_contents: str, client, openai_deploym
         )
 
         # Get the generated caption
-        generated_caption = completion.choices[0].message.content.strip()
-        return generated_caption
+        generated_emojis = completion.choices[0].message.content.strip()
+        return generated_emojis
 
     except Exception as e:
-        # Remove 'inbound/' from video_title if it exists
-        video_title = video_title.replace("inbound/", "")
-        logging.error(f"Error generating caption: {e} Reverting to default headline {video_title}")
-        generated_caption = video_title
-        return generated_caption
+        # If OpenAI throws an exception just return an empty string
+        return ""
 
-
-    
 def remove_zero_width_emojis(text):
     # Match entire emoji clusters using a regex with zero-width joiners
     pattern = regex.compile(r'\X', re.UNICODE)
@@ -613,7 +608,9 @@ def main(blob: func.InputStream) -> None:
             return
 
         # Generate an on-screen caption to act as a visual hook
-        generated_caption = generate_caption(os.path.splitext(input_blob_name)[0], srt_contents, client, openai_deployment)
+        generated_emojis = generate_emojis(os.path.splitext(input_blob_name)[0], srt_contents, client, openai_deployment)
+        onscreen_title = os.path.splitext(input_blob_name)[0][len("inbound/"):]
+        generated_caption = onscreen_title + generated_emojis
         logging.info(f"Generated caption: {generated_caption}")
 
         # Process video
