@@ -610,7 +610,7 @@ def main(blob: func.InputStream) -> None:
         # Generate an on-screen caption to act as a visual hook
         generated_emojis = generate_emojis(os.path.splitext(input_blob_name)[0], srt_contents, client, openai_deployment)
         onscreen_title = os.path.splitext(input_blob_name)[0][len("inbound/"):]
-        generated_caption = onscreen_title + generated_emojis
+        generated_caption = onscreen_title + " " + generated_emojis
         logging.info(f"Generated caption: {generated_caption}")
 
         # Process video
