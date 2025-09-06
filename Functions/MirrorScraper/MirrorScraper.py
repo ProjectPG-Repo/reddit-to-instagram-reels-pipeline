@@ -10,6 +10,7 @@ from datetime import datetime, timedelta, timezone
 
 storage_connection_string = os.getenv('AzureWebJobsStorage')
 inbound_container_name = os.getenv('inboundBlobStorage')
+already_processed_container_name = os.getenv('alreadyprocessed')
 
 reddit = praw.Reddit(
     client_id=os.getenv('RedditClientId'),
@@ -147,6 +148,7 @@ def main(MirrorScraperTimer: func.TimerRequest) -> None:
         return
 
     inbound_container_client = get_container_client(blob_service_client, inbound_container_name)
+    already_processed_container_client = get_container_client(blob_service_client, already_processed_container_name)
     
     # Return just the most popular video in the last x hours
     posts = find_video_posts(subreddit, desired_video_count=5, container_client=inbound_container_client)
@@ -173,9 +175,14 @@ def main(MirrorScraperTimer: func.TimerRequest) -> None:
                 # Use the title of the post as the blob name
                 sanitized_title = sanitize_title(post.title)
                 blob_name = f"{sanitized_title}.mp4"
+                already_processed_blob_name =f"{sanitized_title}.txt"
 
                 # Upload the video to Azure Blob Storage
                 upload_to_blob(inbound_container_client, video_file_path, blob_name)
+
+                # Upload the txt file already processed container
+                already_processed_blob_client = already_processed_container_client.get_blob_client(already_processed_blob_name)
+                already_processed_blob_client.upload_blob(b"", overwrite=True)
                 
                 success_count += 1
                 results.append({
