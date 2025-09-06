@@ -56,7 +56,7 @@
         {
           "name": "alreadyprocessedBlobStorage",
           "value": "alreadyprocessed"
-        }
+        },
         {
           "name": "outboundBlobStorage",
           "value": "outbound"
