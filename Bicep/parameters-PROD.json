@@ -61,7 +61,7 @@
           "value": "alreadyprocessed"
         },
         {
-          "name": "captionsBlobStorageName",
+          "name": "captionsBlobStorage",
           "value": "captions"
         },
         {
