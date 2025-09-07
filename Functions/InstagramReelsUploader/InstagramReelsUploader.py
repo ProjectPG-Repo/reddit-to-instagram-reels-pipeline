@@ -85,26 +85,6 @@ def retrieve_caption(blob_name, container_client):
         return fallback
 
 def main(blob: func.InputStream):
-    # Initialize Blob Service Client
-    blob_service_client = initialize_blob_service(storage_connection_string)
-    if not blob_service_client:
-        logging.error("Failed to initialize blob service.")
-        return
-    
-    blob_name_with_txt_suffix = os.path.splitext(blob_name)[0] + ".txt"
-
-    captions_container_client = get_container_client(blob_service_client, captions_container_name)
-
-    # Read and process the tags
-    retrieved_caption = retrieve_caption(blob_name_with_txt_suffix, captions_container_client)
-    logging.info({f'{caption}'})
-        
-     # Ensure the caption does not exceed Instagram's character limit
-    if len(caption) > 2200:
-        caption = retrieved_caption[:2196] + "..."  # Truncate and append ellipsis
-    else:
-        caption = retrieved_caption
-
     # Check blob age
     blob_metadata = blob.metadata
     last_modified = blob_metadata.get('LastModified')
@@ -130,6 +110,26 @@ def main(blob: func.InputStream):
     blob_name = blob.name.split('/')[-1]
     processed_blob_name = quote(blob_name)
     video_url = f"https://{storage_account}.blob.core.windows.net/outbound/{processed_blob_name}"
+
+    # Generate caption
+    blob_service_client = initialize_blob_service(storage_connection_string)
+    if not blob_service_client:
+        logging.error("Failed to initialize blob service.")
+        return
+    
+    blob_name_with_txt_suffix = os.path.splitext(blob_name)[0] + ".txt"
+
+    captions_container_client = get_container_client(blob_service_client, captions_container_name)
+
+    # Read and process the tags
+    retrieved_caption = retrieve_caption(blob_name_with_txt_suffix, captions_container_client)
+    logging.info({f'{caption}'})
+        
+     # Ensure the caption does not exceed Instagram's character limit
+    if len(caption) > 2200:
+        caption = retrieved_caption[:2196] + "..."  # Truncate and append ellipsis
+    else:
+        caption = retrieved_caption
 
     if not access_token or not instagram_account_id or not video_url or not caption:
         logging.error("Missing access_token, instagram_account_id, video_url, or caption.")
