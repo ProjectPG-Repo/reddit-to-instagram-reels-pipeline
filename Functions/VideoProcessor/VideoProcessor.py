@@ -317,8 +317,26 @@ def generate_caption(video_title: str, srt_contents: str, client, openai_deploym
         )
 
         # Get the generated caption
+        # Get the generated caption
         generated_caption = completion.choices[0].message.content.strip()
-        return generated_caption
+
+        # Regex pattern to match most emojis
+        emoji_pattern = re.compile(
+            "["
+            "\U0001F600-\U0001F64F"  # emoticons
+            "\U0001F300-\U0001F5FF"  # symbols & pictographs
+            "\U0001F680-\U0001F6FF"  # transport & map symbols
+            "\U0001F1E0-\U0001F1FF"  # flags
+            "\U00002700-\U000027BF"  # Dingbats
+            "\U0001F900-\U0001F9FF"  # Supplemental Symbols and Pictographs
+            "\U00002600-\U000026FF"  # Misc symbols
+            "]+",
+            flags=re.UNICODE
+        )
+
+        # Remove emojis
+        clean_caption = emoji_pattern.sub(r'', generated_caption)
+        return clean_caption
 
     except Exception as e:
         logging.error(f"Error generating caption: {e} Reverting to default hashtags")
