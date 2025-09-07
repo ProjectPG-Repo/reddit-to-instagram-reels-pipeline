@@ -81,7 +81,8 @@ def retrieve_caption(blob_name, container_client):
     except Exception as e:
         logging.error(f"Unexpected error reading caption blob '{blob_name}': {e}; using fallback.")
         base = os.path.splitext(os.path.basename(blob_name))[0]
-        fallback = {base} + " " + os.getenv("defaultHashtags")
+        hashtags = os.getenv("defaultHashtags", "")
+        fallback = f"{base} {hashtags}".strip()
         return fallback
 
 def main(blob: func.InputStream):
@@ -123,13 +124,15 @@ def main(blob: func.InputStream):
 
     # Read and process the tags
     retrieved_caption = retrieve_caption(blob_name_with_txt_suffix, captions_container_client)
-    logging.info({f'{caption}'})
+
         
      # Ensure the caption does not exceed Instagram's character limit
-    if len(caption) > 2200:
+    if len(retrieved_caption) > 2200:
         caption = retrieved_caption[:2196] + "..."  # Truncate and append ellipsis
     else:
         caption = retrieved_caption
+
+    logging.info(f"Final caption: '{caption}'")
 
     if not access_token or not instagram_account_id or not video_url or not caption:
         logging.error("Missing access_token, instagram_account_id, video_url, or caption.")
