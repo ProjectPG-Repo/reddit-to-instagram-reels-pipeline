@@ -125,8 +125,7 @@ def main(blob: func.InputStream):
     # Read and process the tags
     retrieved_caption = retrieve_caption(blob_name_with_txt_suffix, captions_container_client)
 
-        
-     # Ensure the caption does not exceed Instagram's character limit
+    # Ensure the caption does not exceed Instagram's character limit
     if len(retrieved_caption) > 2200:
         caption = retrieved_caption[:2196] + "..."  # Truncate and append ellipsis
     else:
