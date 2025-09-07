@@ -10,7 +10,6 @@ from azure.storage.blob import BlobServiceClient
 storage_connection_string = os.getenv('AzureWebJobsStorage')
 captions_container_name = os.getenv('captionsBlobStorage')
 
-
 def initialize_blob_service(connection_string):
     """Initialize the Blob Service Client."""
     if not connection_string:
@@ -63,7 +62,6 @@ def upload_instagram_reel(access_token, instagram_account_id, video_url, caption
     
     # If we exceed max_wait_time, return a timeout error
     return "Error: Timeout waiting for video processing."
-
 
 def retrieve_caption(blob_name, container_client):
     # use the blob name as an index to retrieve the caption
