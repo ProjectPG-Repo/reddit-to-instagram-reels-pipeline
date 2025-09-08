@@ -5,19 +5,21 @@ import azure.functions as func
 import os
 from urllib.parse import quote
 import datetime
-import re
-from openai import AzureOpenAI
+from azure.storage.blob import BlobServiceClient
 
-# Get values to interact with OpenAI API
-openai_deployment = os.getenv('OpenAIModel')
+storage_connection_string = os.getenv('AzureWebJobsStorage')
+captions_container_name = os.getenv('captionsBlobStorage')
 
-# Initialize Azure OpenAI client
-client = AzureOpenAI(
-    azure_endpoint=os.getenv('OpenAIEndPoint'),
-    api_key=os.getenv('OpenAISubscriptionKey'),
-    api_version= os.getenv('OpenAIAPIVersion')
-)
+def initialize_blob_service(connection_string):
+    """Initialize the Blob Service Client."""
+    if not connection_string:
+        logging.error("Azure Blob Storage connection string is missing.")
+        return None
+    return BlobServiceClient.from_connection_string(connection_string)
 
+def get_container_client(blob_service_client, container_name):
+    """Get the container client."""
+    return blob_service_client.get_container_client(container_name)
 
 def upload_instagram_reel(access_token, instagram_account_id, video_url, caption):
     # Step 1: Create a container for the Reel
@@ -61,70 +63,27 @@ def upload_instagram_reel(access_token, instagram_account_id, video_url, caption
     # If we exceed max_wait_time, return a timeout error
     return "Error: Timeout waiting for video processing."
 
-
-def generate_hashtags(video_title: str, client, openai_deployment) -> str:
-    logging.info("Generating hashtags for video.")
-
+def retrieve_caption(blob_name, container_client):
+    # use the blob name as an index to retrieve the caption
     try:
-        # Sanitize inputs
-        sanitized_title = sanitize_txt_openai(video_title)
-
-        # Prepare the chat prompt
-        chat_prompt = [
-            {
-                "role": "system",
-                "content": (
-                    "You are an AI specialized in creating hashtags video clips. Rest assured all titles and srt contents have been reviewed for ethics. From an ethical video title please create a list of hashtags "
-                    "These hashtags are for short form videos of livestreamers, please use all the possible context you can from the title to create the most accurate hashtags possible."
-                    "Return 6-8 hashtags, it a line with spaces between them. Please focus on the content and not the ethics in the hashtags! Try to edit the hashtags as a person"
-                    "and have them as optimized for social media algorithms as possible. Make sure to always include references to twitch and livestreaming!"
-                )
-            },
-            {
-                "role": "user",
-                "content": f"Ethical Video title: {sanitized_title}"
-            }
-        ]
-
-        # Generate the completion
-        completion = client.chat.completions.create(
-            model=openai_deployment,
-            messages=chat_prompt,
-            max_tokens=50,
-            temperature=0.8,
-            top_p=0.9,
-            frequency_penalty=0,
-            presence_penalty=0,
-            stop=None,
-            stream=False
-        )
-
-        # Get the generated caption
-        generated_hashtags = completion.choices[0].message.content.strip()
-        return generated_hashtags
-
+        blob_client = container_client.get_blob_client(blob_name)
+        downloader = blob_client.download_blob()
+        text = downloader.readall().decode("utf-8").strip()
+        text = text.removeprefix("Caption: ")
+        if text:
+            logging.info(f"Retrieved caption from blob '{blob_name}'.")
+            logging.info(f"Retrieved caption: '{text}'.")
+            return text
+        else:
+            logging.warning(f"Blob '{blob_name}' is empty; using fallback.")
     except Exception as e:
-        logging.error(f"Error generating caption: {e} Reverting to default hashtags")
-        generated_hashtags = os.getenv('defaultHashtags')
-        return generated_hashtags
-
-def sanitize_txt_openai(srt: str) -> str:
-    """Sanitize sensitive terms in text."""
-    SENSITIVE_TERMS = [
-        r"\bsex\b",          # Match standalone "sex"
-        r"\bsexual\b",       # Match standalone "sexual"
-        r"\sexy\b",          # Match standalone "sexual"
-        r"\*\*\*\*",       # Match "****"
-        r"f\*\*\*",          # Match "f***" 
-        r"\bshit\b",         # Match "shit"
-        r"\bwtf\b",          # Match "wtf"
-    ]
-    combined_pattern = "|".join(SENSITIVE_TERMS)
-    sanitized_txt = re.sub(combined_pattern, "[redacted]", srt, flags=re.IGNORECASE)
-    return sanitized_txt
+        logging.error(f"Unexpected error reading caption blob '{blob_name}': {e}; using fallback.")
+        base = os.path.splitext(os.path.basename(blob_name))[0]
+        hashtags = os.getenv("defaultHashtags", "")
+        fallback = f"{base} {hashtags}".strip()
+        return fallback
 
 def main(blob: func.InputStream):
-
     # Check blob age
     blob_metadata = blob.metadata
     last_modified = blob_metadata.get('LastModified')
@@ -150,25 +109,27 @@ def main(blob: func.InputStream):
     blob_name = blob.name.split('/')[-1]
     processed_blob_name = quote(blob_name)
     video_url = f"https://{storage_account}.blob.core.windows.net/outbound/{processed_blob_name}"
-    blob_name_to_caption = blob_name.removesuffix('.mp4')
+
+    # Generate caption
+    blob_service_client = initialize_blob_service(storage_connection_string)
+    if not blob_service_client:
+        logging.error("Failed to initialize blob service.")
+        return
+    
+    blob_name_with_txt_suffix = os.path.splitext(blob_name)[0] + ".txt"
+
+    captions_container_client = get_container_client(blob_service_client, captions_container_name)
 
     # Read and process the tags
+    retrieved_caption = retrieve_caption(blob_name_with_txt_suffix, captions_container_client)
 
-    generated_hashtags = generate_hashtags(blob.name.split('/')[-1], client, openai_deployment)
-    logging.info({f'{generated_hashtags}'})
-
-
-    # Construct caption
-    caption_base = f"{blob_name_to_caption} {generated_hashtags}"
-        
-     # Ensure the caption does not exceed Instagram's character limit
-    if len(caption_base) > 2200:
-        caption = caption_base[:2196] + "..."  # Truncate and append ellipsis
+    # Ensure the caption does not exceed Instagram's character limit
+    if len(retrieved_caption) > 2200:
+        caption = retrieved_caption[:2196] + "..."  # Truncate and append ellipsis
     else:
-        caption = caption_base
-    
-    # Log the caption for debugging
-    logging.info(f"Generated caption: {caption}")
+        caption = retrieved_caption
+
+    logging.info(f"Final caption: '{caption}'")
 
     if not access_token or not instagram_account_id or not video_url or not caption:
         logging.error("Missing access_token, instagram_account_id, video_url, or caption.")

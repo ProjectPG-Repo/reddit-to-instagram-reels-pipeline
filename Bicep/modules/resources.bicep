@@ -6,6 +6,7 @@ param appSettings array
 param logAnalyticsWorkspaceName string
 param inboundBlobStorageName string
 param alreadyProcessedBlobStorageName string
+param captionsBlobStorageName string
 param outboundBlobStorageName string
 param fontBlobStorageName string
 param logoBlobStorageName string
@@ -87,6 +88,15 @@ resource alreadyProcessedContainer 'Microsoft.Storage/storageAccounts/blobServic
   }
 }
 
+// Blob Container: 'captions'
+resource captionsContainer 'Microsoft.Storage/storageAccounts/blobServices/containers@2021-04-01' = {
+  parent: blobService  // Set the Blob Service as the parent
+  name: captionsBlobStorageName  // Just specify the container name
+  properties: {
+    publicAccess: 'Blob'  // Optional: Control public access (None, Blob, or Container)
+  }
+}
+
 // Blob Container: 'outbound'
 resource outboundContainer 'Microsoft.Storage/storageAccounts/blobServices/containers@2021-04-01' = {
   parent: blobService  // Set the Blob Service as the parent
@@ -147,7 +157,7 @@ resource storageLifecyclePolicy 'Microsoft.Storage/storageAccounts/managementPol
                 'blockBlob'
               ]
               prefixMatch: [
-                '${inboundBlobStorageName}/'  // Match the blobs in the outbound container
+                '${inboundBlobStorageName}/'  // Match the blobs in the inbound container
               ]
             }
           }
@@ -169,7 +179,29 @@ resource storageLifecyclePolicy 'Microsoft.Storage/storageAccounts/managementPol
                 'blockBlob'
               ]
               prefixMatch: [
-                '${alreadyProcessedBlobStorageName}/'  // Match the blobs in the outbound container
+                '${alreadyProcessedBlobStorageName}/'  // Match the blobs in the already processed container
+              ]
+            }
+          }
+        }
+        {
+          enabled: true
+          name: 'DeleteBlobsOlderThan24HoursCaptions'
+          type: 'Lifecycle'
+          definition: {
+            actions: {
+              baseBlob: {
+                delete: {
+                  daysAfterModificationGreaterThan: 1
+                }
+              }
+            }
+            filters: {
+              blobTypes: [
+                'blockBlob'
+              ]
+              prefixMatch: [
+                '${captionsBlobStorageName}/'  // Match the blobs in the captions container
               ]
             }
           }

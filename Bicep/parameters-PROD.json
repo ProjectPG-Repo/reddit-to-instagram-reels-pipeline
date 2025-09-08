@@ -23,6 +23,9 @@
     "alreadyProcessedBlobStorageName": {
       "value": "alreadyprocessed"
     },
+    "captionsBlobStorageName": {
+      "value": "captions"
+    },
     "outboundBlobStorageName": {
       "value": "outbound"
     },
@@ -56,6 +59,10 @@
         {
           "name": "alreadyprocessedBlobStorage",
           "value": "alreadyprocessed"
+        },
+        {
+          "name": "captionsBlobStorage",
+          "value": "captions"
         },
         {
           "name": "outboundBlobStorage",

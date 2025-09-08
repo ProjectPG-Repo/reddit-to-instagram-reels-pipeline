@@ -8,6 +8,7 @@ from azure.storage.blob import BlobServiceClient
 storage_connection_string = os.getenv("AzureWebJobsStorage")
 inbound_container_name = os.getenv("inboundBlobStorage")
 outbound_container_name = os.getenv("outboundBlobStorage")
+captions_container_name = os.getenv('captionsBlobStorage')
 
 def _cleanup_container(service: BlobServiceClient, container_name: str, label: str, cutoff) -> None:
     logging.info(f"Starting {label} blob cleanup (≥ 1 hour old).")
@@ -53,5 +54,11 @@ def main(mytimer: func.TimerRequest) -> None:
     # Then outbound
     if outbound_container_name:
         _cleanup_container(service, outbound_container_name, "outbound", cutoff)
+    else:
+        logging.info("Skipping outbound: outboundBlobStorage not set.")
+
+    # Then captions
+    if captions_container_name:
+        _cleanup_container(service, captions_container_name, "captions", cutoff)
     else:
         logging.info("Skipping outbound: outboundBlobStorage not set.")
