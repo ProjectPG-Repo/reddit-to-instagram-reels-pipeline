@@ -293,6 +293,7 @@ def generate_caption(video_title: str, srt_contents: str, client, openai_deploym
                     "Please use the full context of both the title and the subtitle to create the most accruate caption + hashtags possible"
                     "I would prefer if the captions have no emojis please, and also take into account instagrams caption length limit"
                     "If you can infer the streamer name from the title and subtitles please include it in both the caption and hashtags"
+                    "Keep it short and to the point."
                     "here's an example:"
                     "Input: Jake and Water meet a Twitch viewer who got banned from the site recently"
                     "Output: Twitch drama unfolds: Banned viewer meets streamers! #TwitchStreamer #Livestreaming #ViewerInteraction #BannedFromTwitch #OnlineCommunity #StreamersUnite #VirtualConnections #TwitchBan"
