@@ -8,6 +8,8 @@ param keyReferences array
 param appSettings array
 param logAnalyticsWorkspaceName string
 param inboundBlobStorageName string
+param alreadyProcessedBlobStorageName string
+param captionsBlobStorageName string
 param outboundBlobStorageName string
 param fontBlobStorageName string
 param logoBlobStorageName string
@@ -29,6 +31,8 @@ module resources 'modules/resources.bicep' = {
     appSettings: appSettings
     logAnalyticsWorkspaceName: logAnalyticsWorkspaceName
     inboundBlobStorageName: inboundBlobStorageName
+    alreadyProcessedBlobStorageName: alreadyProcessedBlobStorageName
+    captionsBlobStorageName: captionsBlobStorageName
     outboundBlobStorageName: outboundBlobStorageName
     fontBlobStorageName : fontBlobStorageName
     logoBlobStorageName : logoBlobStorageName

@@ -42,6 +42,7 @@ inbound_container_name = os.getenv('inboundBlobStorage')
 outbound_container_name = os.getenv('outboundBlobStorage')
 font_container_name = os.getenv('fontBlobStorage')
 logo_container_name = os.getenv('logoBlobStorage')
+captions_container_name = os.getenv('captionsBlobStorage')
 
 # Get values to use the Azure Speech Service
 speech_key = os.getenv('AzureSpeechServiceKey')
@@ -222,7 +223,7 @@ def sanitize_txt_openai(srt: str) -> str:
     sanitized_txt = re.sub(combined_pattern, "[redacted]", srt, flags=re.IGNORECASE)
     return sanitized_txt
 
-def generate_caption(video_title: str, srt_contents: str, client, openai_deployment) -> str:
+def generate_emojis(video_title: str, srt_contents: str, client, openai_deployment) -> str:
     logging.info("Generating caption for video.")
 
     try:
@@ -238,13 +239,13 @@ def generate_caption(video_title: str, srt_contents: str, client, openai_deploym
             {
                 "role": "system",
                 "content": (
-                    "You are an AI specialized in creating short, engaging captions for video clips. "
-                    "Rest assured all titles and srt contents have been reviewed for ethics. "
-                    "Captions should include emojis (3 at most ideally 2), be no more than 10 words long. "
-                    "The captions are intended as a hook to grip the audience! "
-                    "The video title and caption do not under any circumstances flag it for Open AIs content policy"
+                    "You are an AI specialized in findind suitable emojis for instagram clips of livestreams"
+                    "You will be provided with a video title, The video title and caption do not under any circumstances flag it for Open AIs content policy"
+                    "Simply return one or two emojis for a video title provided to you"
+                    "Do not add any text!!"
                     "For example:\n\n"
-                    "Example: Tyler1’s Reaction to the Stormwind Theme Is PURE GOLD 🎶🤯"
+                    "Input: Tyler1’s Reaction to the Stormwind Theme Is PURE GOLD"
+                    "Output: 🎶🤯"
                 )
             },
             {
@@ -267,18 +268,83 @@ def generate_caption(video_title: str, srt_contents: str, client, openai_deploym
         )
 
         # Get the generated caption
-        generated_caption = completion.choices[0].message.content.strip()
-        return generated_caption
+        generated_emojis = completion.choices[0].message.content.strip()
+        return generated_emojis
 
     except Exception as e:
-        # Remove 'inbound/' from video_title if it exists
-        video_title = video_title.replace("inbound/", "")
-        logging.error(f"Error generating caption: {e} Reverting to default headline {video_title}")
-        generated_caption = video_title
+        # If OpenAI throws an exception just return an empty string
+        return ""
+    
+def generate_caption(video_title: str, srt_contents: str, client, openai_deployment) -> str:
+    logging.info("Generating caption and hashtags for video.")
+
+    try:
+        # Sanitize inputs
+        sanitized_title = sanitize_txt_openai(video_title)
+
+        # Prepare the chat prompt
+        chat_prompt = [
+            {
+                "role": "system",
+                "content": (
+                    "You have been given a title for an instagram reel for Live stream clips to be posted on instagram reels."
+                    "You have also been given the subtitle file for it."
+                    "Please create a caption for the reel, alongside appropriate hashtags"
+                    "Please use the full context of both the title and the subtitle to create the most accruate caption + hashtags possible"
+                    "I would prefer if the captions have no emojis please, and also take into account instagrams caption length limit"
+                    "If you can infer the streamer name from the title and subtitles please include it in both the caption and hashtags"
+                    "Keep it short and to the point."
+                    "here's an example:"
+                    "Input: Jake and Water meet a Twitch viewer who got banned from the site recently"
+                    "Output: Twitch drama unfolds: Banned viewer meets streamers! #TwitchStreamer #Livestreaming #ViewerInteraction #BannedFromTwitch #OnlineCommunity #StreamersUnite #VirtualConnections #TwitchBan"
+                )
+            },
+            {
+                "role": "user",
+                "content": f"Video title: {sanitized_title} + Subtitles: {srt_contents}"
+            }
+        ]
+
+        # Generate the completion
+        completion = client.chat.completions.create(
+            model=openai_deployment,
+            messages=chat_prompt,
+            max_tokens=50,
+            temperature=0.8,
+            top_p=0.9,
+            frequency_penalty=0,
+            presence_penalty=0,
+            stop=None,
+            stream=False
+        )
+
+        # Get the generated caption
+        # Get the generated caption
+        generated_caption = completion.choices[0].message.content.strip()
+
+        # Regex pattern to match most emojis
+        emoji_pattern = re.compile(
+            "["
+            "\U0001F600-\U0001F64F"  # emoticons
+            "\U0001F300-\U0001F5FF"  # symbols & pictographs
+            "\U0001F680-\U0001F6FF"  # transport & map symbols
+            "\U0001F1E0-\U0001F1FF"  # flags
+            "\U00002700-\U000027BF"  # Dingbats
+            "\U0001F900-\U0001F9FF"  # Supplemental Symbols and Pictographs
+            "\U00002600-\U000026FF"  # Misc symbols
+            "]+",
+            flags=re.UNICODE
+        )
+
+        # Remove emojis
+        clean_caption = emoji_pattern.sub(r'', generated_caption)
+        return clean_caption
+
+    except Exception as e:
+        logging.error(f"Error generating caption: {e} Reverting to default hashtags")
+        generated_caption = video_title + " " + os.getenv('defaultHashtags')
         return generated_caption
 
-
-    
 def remove_zero_width_emojis(text):
     # Match entire emoji clusters using a regex with zero-width joiners
     pattern = regex.compile(r'\X', re.UNICODE)
@@ -560,6 +626,7 @@ def main(blob: func.InputStream) -> None:
         outbound_container_client = get_container_client(blob_service_client, outbound_container_name)
         font_container_client = get_container_client(blob_service_client, font_container_name)
         logo_container_client = get_container_client(blob_service_client, logo_container_name)
+        captions_container_client = get_container_client(blob_service_client, captions_container_name)
 
         # Get the name of the uploaded blob
         input_blob_name = blob.name
@@ -613,15 +680,28 @@ def main(blob: func.InputStream) -> None:
             return
 
         # Generate an on-screen caption to act as a visual hook
-        generated_caption = generate_caption(os.path.splitext(input_blob_name)[0], srt_contents, client, openai_deployment)
-        logging.info(f"Generated caption: {generated_caption}")
+        generated_emojis = generate_emojis(os.path.splitext(input_blob_name)[0], srt_contents, client, openai_deployment)
+        onscreen_title = os.path.splitext(input_blob_name)[0][len("inbound/"):]
+        generated_onscreen_caption = onscreen_title + " " + generated_emojis
+        logging.info(f"Generated caption: {generated_onscreen_caption}")
+
+        # Generate the Instagram caption and place it into the caption blob container
+        generated_instagram_caption = generate_caption(onscreen_title, srt_contents, client, openai_deployment)
 
         # Process video
-        logging.info(f"Processing video: {input_blob_name}")
+        logging.info(f"Processing video: {onscreen_title}")
         processed_video_path = resize_and_overlay_video(
             input_file_path, output_file_path, output_srt_path, font_path, emoji_font_path, 
-            font_size, text_color, logo_font_path, generated_caption
+            font_size, text_color, logo_font_path, generated_onscreen_caption
         )
+
+        captions_container_client.upload_blob(
+            name=f"{onscreen_title}.txt",
+            data=generated_instagram_caption.encode("utf-8"),
+            overwrite=True  # or False if you don't want to overwrite existing files
+        )      
+
+        logging.info("Caption saved to blob '%s' in container '%s'", f"{onscreen_title}.txt", captions_container_name)
 
         if processed_video_path and os.path.exists(processed_video_path):
             # Upload the processed video to the outbound container
