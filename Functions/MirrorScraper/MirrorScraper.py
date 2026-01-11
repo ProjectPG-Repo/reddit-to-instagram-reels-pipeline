@@ -9,6 +9,7 @@ import re
 from datetime import datetime, timedelta, timezone
 import glob
 import subprocess
+import imageio_ffmpeg   # REQUIRED for bundled ffmpeg
 
 storage_connection_string = os.getenv('AzureWebJobsStorage')
 inbound_container_name = os.getenv('inboundBlobStorage')
@@ -81,29 +82,24 @@ def get_mirror_link(post):
     return None
 
 def _run_ffmpeg_force_720p(input_path: str, output_path: str) -> None:
-    """
-    Force output to EXACTLY 1280x720 MP4.
-    Keeps aspect ratio (scales down if needed) and pads to 1280x720.
-    """
+    ffmpeg_path = imageio_ffmpeg.get_ffmpeg_exe()
+
     vf = (
         "scale=1280:720:force_original_aspect_ratio=decrease,"
         "pad=1280:720:(ow-iw)/2:(oh-ih)/2,setsar=1"
     )
 
     cmd = [
-        "ffmpeg",
+        ffmpeg_path,
         "-y",
         "-hide_banner",
         "-loglevel", "error",
-
         "-i", input_path,
 
-        # Force video geometry
         "-vf", vf,
         "-fps_mode", "cfr",
         "-r", "30",
 
-        # Video encode
         "-c:v", "libx264",
         "-pix_fmt", "yuv420p",
         "-preset", "medium",
@@ -111,11 +107,8 @@ def _run_ffmpeg_force_720p(input_path: str, output_path: str) -> None:
         "-profile:v", "high",
         "-level", "4.0",
 
-        # Audio encode
         "-c:a", "aac",
         "-b:a", "160k",
-
-        # Better streaming compatibility
         "-movflags", "+faststart",
 
         output_path,
@@ -125,56 +118,41 @@ def _run_ffmpeg_force_720p(input_path: str, output_path: str) -> None:
 
 
 def download_video(url, output_path):
-    """
-    Download a video then ALWAYS produce exactly 1280x720 mp4 (padded if needed).
-    """
+    logging.info(f"Downloading video from {url}...")
+
+    base = os.path.splitext(output_path)[0]
+    template = base + ".source.%(ext)s"
+
+    with YoutubeDL({
+        "outtmpl": template,
+        "format": "bestvideo+bestaudio/best",
+        "merge_output_format": "mp4",
+        "quiet": True,
+        "noprogress": True,
+    }) as ydl:
+        ydl.extract_info(url, download=True)
+
+    import glob
+    sources = sorted(glob.glob(base + ".source.*"), key=os.path.getmtime, reverse=True)
+    if not sources:
+        raise RuntimeError("Download failed")
+
+    source_path = sources[0]
+
+    tmp_out = base + ".720tmp.mp4"
+    _run_ffmpeg_force_720p(source_path, tmp_out)
+
+    if os.path.exists(output_path):
+        os.remove(output_path)
+    os.rename(tmp_out, output_path)
+
     try:
-        logging.info(f"Downloading video from {url}...")
+        os.remove(source_path)
+    except OSError:
+        pass
 
-        base = os.path.splitext(output_path)[0]
-        download_template = base + ".source.%(ext)s"
+    logging.info("Guaranteed 1280×720 MP4 produced.")
 
-        ydl_opts = {
-            "outtmpl": download_template,
-            "format": "bestvideo+bestaudio/best",
-            "merge_output_format": "mp4",  # ensures we get a single file when possible
-            "http_headers": {"User-Agent": "Mozilla/5.0"},
-            "quiet": True,
-            "noprogress": True,
-        }
-
-        # 1) Download (and merge if needed)
-        with YoutubeDL(ydl_opts) as ydl:
-            info = ydl.extract_info(url, download=True)
-
-        # 2) Find the produced file on disk (yt-dlp may choose ext based on source/merge)
-        # We glob because actual extension may vary (mp4/mkv/webm), but template prefix is stable.
-        candidates = sorted(glob.glob(base + ".source.*"), key=os.path.getmtime, reverse=True)
-        if not candidates:
-            raise FileNotFoundError("yt-dlp download did not produce an output file as expected.")
-
-        source_path = candidates[0]
-
-        # 3) Force exact 1280x720 MP4 via ffmpeg
-        # Write to a temp path first, then atomically replace output_path
-        tmp_out = base + ".720p_tmp.mp4"
-        _run_ffmpeg_force_720p(source_path, tmp_out)
-
-        if os.path.exists(output_path):
-            os.remove(output_path)
-        os.rename(tmp_out, output_path)
-
-        # 4) Cleanup source file
-        try:
-            os.remove(source_path)
-        except OSError:
-            pass
-
-        logging.info(f"Video downloaded successfully as '{output_path}' (EXACT 1280x720).")
-
-    except Exception as e:
-        logging.error(f"Failed to download the video: {e}")
-        raise
 
 def initialize_blob_service(connection_string):
     """Initialize the Blob Service Client."""
