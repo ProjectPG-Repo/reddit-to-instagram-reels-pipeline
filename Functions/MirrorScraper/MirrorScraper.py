@@ -80,44 +80,68 @@ def get_mirror_link(post):
 
 def download_video(url, output_path):
     """
-    Download a video from various platforms (including mirror sites) using yt-dlp.
+    Download a video and ALWAYS output exactly 1280x720 mp4 (padded if needed).
     """
     try:
         logging.info(f"Downloading video from {url}...")
+
+        # IMPORTANT:
+        # yt-dlp treats outtmpl as a template; safest is to use %(ext)s and then rename if needed.
+        # We'll output to output_path directly by using a temp template and forcing recode to mp4.
+        outtmpl = os.path.splitext(output_path)[0] + ".%(ext)s"
+
         ydl_opts = {
-            'outtmpl': output_path,
-            'format': 'bestvideo[ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]',
-            'merge_output_format': 'mp4',
-            'postprocessors': [{
-                'key': 'FFmpegVideoConvertor',
-                'preferedformat': 'mp4',
-            }],
-            'postprocessor_args': [
-                # Force proper aspect and padding
-                '-vf', 'scale=1280:720,setsar=1',
-                
-                # Lock format
-                '-pix_fmt', 'yuv420p',
-                '-r', '30',
-                '-profile:v', 'high',
-                '-level', '4.0',
-                
-                # Audio
-                '-c:a', 'aac',
-                '-b:a', '160k',
-                
-                # Video codec
-                '-c:v', 'libx264',
-                '-preset', 'medium',
-                '-crf', '18'
+            "outtmpl": outtmpl,
+
+            # Download best quality, then we will normalize to 720p via ffmpeg recode.
+            "format": "bestvideo+bestaudio/best",
+
+            # Ensure we always end up with MP4 container
+            "merge_output_format": "mp4",
+
+            # THIS is the key: force an ffmpeg recode step even if source is already mp4
+            # (equivalent to CLI: --recode-video mp4)
+            "recodevideo": "mp4",
+
+            # Make sure ffmpeg uses your scaling/padding rules + sane encode settings
+            "postprocessor_args": [
+                "-vf",
+                "scale=1280:720:force_original_aspect_ratio=decrease,"
+                "pad=1280:720:(ow-iw)/2:(oh-ih)/2,setsar=1",
+
+                # Video encode (forces actual re-encode so geometry is guaranteed)
+                "-c:v", "libx264",
+                "-pix_fmt", "yuv420p",
+                "-preset", "medium",
+                "-crf", "18",
+                "-profile:v", "high",
+                "-level", "4.0",
+                "-r", "30",
+
+                # Audio encode
+                "-c:a", "aac",
+                "-b:a", "160k",
             ],
-            'http_headers': {
-                'User-Agent': 'Mozilla/5.0'
-            }
+
+            "http_headers": {"User-Agent": "Mozilla/5.0"},
+            "quiet": True,
+            "noprogress": True,
         }
+
         with YoutubeDL(ydl_opts) as ydl:
             ydl.download([url])
-            logging.info(f"Video downloaded successfully as '{output_path}'")
+
+        # After download, yt-dlp will have produced "<base>.mp4" (because recodevideo=mp4).
+        produced_path = os.path.splitext(output_path)[0] + ".mp4"
+
+        # If caller passed something else (or just to be safe), ensure final path is exactly output_path.
+        if produced_path != output_path:
+            if os.path.exists(output_path):
+                os.remove(output_path)
+            os.rename(produced_path, output_path)
+
+        logging.info(f"Video downloaded successfully as '{output_path}' (1280x720).")
+
     except Exception as e:
         logging.error(f"Failed to download the video: {e}")
         raise
