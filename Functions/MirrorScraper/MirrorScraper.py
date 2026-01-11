@@ -94,8 +94,7 @@ def download_video(url, output_path):
             }],
             'postprocessor_args': [
                 # Force proper aspect and padding
-                '-vf',
-                'scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2,setsar=1',
+                '-vf', 'scale=1280:720,setsar=1',
                 
                 # Lock format
                 '-pix_fmt', 'yuv420p',
