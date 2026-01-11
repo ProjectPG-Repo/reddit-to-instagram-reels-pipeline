@@ -35,12 +35,12 @@ def find_video_posts(subreddit, desired_video_count, container_client):
     # Get list of existing blob filenames to avoid duplicates
     existing_blobs = [blob.name.split('/')[-1] for blob in container_client.list_blobs()]
     # Check the top posts of the day
-    for post in subreddit.top(limit=20, time_filter='day'):
+    for post in subreddit.hot(limit=20):
         # Skip NSFW or low-upvote posts
         if post.over_18 or post.score < 200:
             continue
         # Only accept livestream platform links
-        if any(platform in post.url for platform in ["twitch.tv", "youtube.com", "kick.com"]):
+        if any(platform in post.url for platform in ["twitch.tv", "youtube.com", "kick.com", "v.redd.it"]):
             sanitized_title = sanitize_title(post.title)
             blob_name = f"{sanitized_title}.txt"
             # Skip if already uploaded
