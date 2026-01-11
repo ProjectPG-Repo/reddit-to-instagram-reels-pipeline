@@ -78,47 +78,61 @@ def get_mirror_link(post):
         logging.error(f"Error getting mirror link: {e}")
     return None
 
-def download_video(url, output_path):
+def download_video(url, output_path_no_ext):
     """
-    Download a video from various platforms (including mirror sites) using yt-dlp.
+    Downloads a video and produces a consistent 1280x720 H.264/AAC MP4.
+    output_path_no_ext: path without extension, e.g. "/tmp/myvideo"
     """
     try:
         logging.info(f"Downloading video from {url}...")
+
         ydl_opts = {
-            'outtmpl': output_path,
-            'format': 'bestvideo[ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]',
+            # Let yt-dlp pick best up to 720p. Don't force mp4-only at download time.
+            'format': 'bv*[height<=720]+ba/b[height<=720]',
+
+            # Make naming predictable
+            'outtmpl': output_path_no_ext + '.%(ext)s',
+
+            # Ensure final container is mp4
             'merge_output_format': 'mp4',
-            'postprocessors': [{
-                'key': 'FFmpegVideoConvertor',
-                'preferedformat': 'mp4',
-            }],
-            'postprocessor_args': [
-                # Force proper aspect and padding
-                '-vf',
-                'scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2,setsar=1',
-                
-                # Lock format
-                '-pix_fmt', 'yuv420p',
-                '-r', '30',
-                '-profile:v', 'high',
-                '-level', '4.0',
-                
-                # Audio
-                '-c:a', 'aac',
-                '-b:a', '160k',
-                
-                # Video codec
-                '-c:v', 'libx264',
-                '-preset', 'medium',
-                '-crf', '18'
+
+            # Force a real re-encode step (so scaling definitely runs)
+            'postprocessors': [
+                {'key': 'FFmpegVideoRecode', 'preferedformat': 'mp4'},
             ],
-            'http_headers': {
-                'User-Agent': 'Mozilla/5.0'
-            }
+
+            # IMPORTANT: target the args to the correct PP+EXE
+            # (keys are case-insensitive; many people use lowercase, but this works in practice)
+            'postprocessor_args': {
+                'FFmpegVideoRecode+ffmpeg': [
+                    # Force proper aspect and padding into a 1280x720 canvas
+                    '-vf',
+                    'scale=1280:720:force_original_aspect_ratio=decrease,'
+                    'pad=1280:720:(ow-iw)/2:(oh-ih)/2,setsar=1',
+
+                    # Video encode settings
+                    '-c:v', 'libx264',
+                    '-pix_fmt', 'yuv420p',
+                    '-r', '30',
+                    '-profile:v', 'high',
+                    '-level', '4.0',
+                    '-preset', 'medium',
+                    '-crf', '18',
+
+                    # Audio encode settings
+                    '-c:a', 'aac',
+                    '-b:a', '160k',
+                ]
+            },
+
+            'http_headers': {'User-Agent': 'Mozilla/5.0'},
         }
+
         with YoutubeDL(ydl_opts) as ydl:
             ydl.download([url])
-            logging.info(f"Video downloaded successfully as '{output_path}'")
+
+        logging.info(f"Video downloaded successfully to base '{output_path_no_ext}'")
+
     except Exception as e:
         logging.error(f"Failed to download the video: {e}")
         raise
