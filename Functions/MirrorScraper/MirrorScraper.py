@@ -7,6 +7,8 @@ import tempfile
 from yt_dlp import YoutubeDL
 import re
 from datetime import datetime, timedelta, timezone
+import glob
+import subprocess
 
 storage_connection_string = os.getenv('AzureWebJobsStorage')
 inbound_container_name = os.getenv('inboundBlobStorage')
@@ -78,69 +80,97 @@ def get_mirror_link(post):
         logging.error(f"Error getting mirror link: {e}")
     return None
 
+def _run_ffmpeg_force_720p(input_path: str, output_path: str) -> None:
+    """
+    Force output to EXACTLY 1280x720 MP4.
+    Keeps aspect ratio (scales down if needed) and pads to 1280x720.
+    """
+    vf = (
+        "scale=1280:720:force_original_aspect_ratio=decrease,"
+        "pad=1280:720:(ow-iw)/2:(oh-ih)/2,setsar=1"
+    )
+
+    cmd = [
+        "ffmpeg",
+        "-y",
+        "-hide_banner",
+        "-loglevel", "error",
+
+        "-i", input_path,
+
+        # Force video geometry
+        "-vf", vf,
+        "-fps_mode", "cfr",
+        "-r", "30",
+
+        # Video encode
+        "-c:v", "libx264",
+        "-pix_fmt", "yuv420p",
+        "-preset", "medium",
+        "-crf", "18",
+        "-profile:v", "high",
+        "-level", "4.0",
+
+        # Audio encode
+        "-c:a", "aac",
+        "-b:a", "160k",
+
+        # Better streaming compatibility
+        "-movflags", "+faststart",
+
+        output_path,
+    ]
+
+    subprocess.run(cmd, check=True)
+
+
 def download_video(url, output_path):
     """
-    Download a video and ALWAYS output exactly 1280x720 mp4 (padded if needed).
+    Download a video then ALWAYS produce exactly 1280x720 mp4 (padded if needed).
     """
     try:
         logging.info(f"Downloading video from {url}...")
 
-        # IMPORTANT:
-        # yt-dlp treats outtmpl as a template; safest is to use %(ext)s and then rename if needed.
-        # We'll output to output_path directly by using a temp template and forcing recode to mp4.
-        outtmpl = os.path.splitext(output_path)[0] + ".%(ext)s"
+        base = os.path.splitext(output_path)[0]
+        download_template = base + ".source.%(ext)s"
 
         ydl_opts = {
-            "outtmpl": outtmpl,
-
-            # Download best quality, then we will normalize to 720p via ffmpeg recode.
+            "outtmpl": download_template,
             "format": "bestvideo+bestaudio/best",
-
-            # Ensure we always end up with MP4 container
-            "merge_output_format": "mp4",
-
-            # THIS is the key: force an ffmpeg recode step even if source is already mp4
-            # (equivalent to CLI: --recode-video mp4)
-            "recodevideo": "mp4",
-
-            # Make sure ffmpeg uses your scaling/padding rules + sane encode settings
-            "postprocessor_args": [
-                "-vf",
-                "scale=1280:720:force_original_aspect_ratio=decrease,"
-                "pad=1280:720:(ow-iw)/2:(oh-ih)/2,setsar=1",
-
-                # Video encode (forces actual re-encode so geometry is guaranteed)
-                "-c:v", "libx264",
-                "-pix_fmt", "yuv420p",
-                "-preset", "medium",
-                "-crf", "18",
-                "-profile:v", "high",
-                "-level", "4.0",
-                "-r", "30",
-
-                # Audio encode
-                "-c:a", "aac",
-                "-b:a", "160k",
-            ],
-
+            "merge_output_format": "mp4",  # ensures we get a single file when possible
             "http_headers": {"User-Agent": "Mozilla/5.0"},
             "quiet": True,
             "noprogress": True,
         }
 
+        # 1) Download (and merge if needed)
         with YoutubeDL(ydl_opts) as ydl:
-            ydl.download([url])
+            info = ydl.extract_info(url, download=True)
 
-        # After download, yt-dlp will have produced "<base>.mp4" (because recodevideo=mp4).
-        produced_path = os.path.splitext(output_path)[0] + ".mp4"
+        # 2) Find the produced file on disk (yt-dlp may choose ext based on source/merge)
+        # We glob because actual extension may vary (mp4/mkv/webm), but template prefix is stable.
+        candidates = sorted(glob.glob(base + ".source.*"), key=os.path.getmtime, reverse=True)
+        if not candidates:
+            raise FileNotFoundError("yt-dlp download did not produce an output file as expected.")
 
-        # If caller passed something else (or just to be safe), ensure final path is exactly output_path.
-        if produced_path != output_path:
-            if os.path.exists(output_path):
-                os.remove(output_path)
-            os.rename(produced_path, output_path)
+        source_path = candidates[0]
 
-        logging.info(f"Video downloaded successfully as '{output_path}' (1280x720).")
+        # 3) Force exact 1280x720 MP4 via ffmpeg
+        # Write to a temp path first, then atomically replace output_path
+        tmp_out = base + ".720p_tmp.mp4"
+        _run_ffmpeg_force_720p(source_path, tmp_out)
+
+        if os.path.exists(output_path):
+            os.remove(output_path)
+        os.rename(tmp_out, output_path)
+
+        # 4) Cleanup source file
+        try:
+            os.remove(source_path)
+        except OSError:
+            pass
+
+        logging.info(f"Video downloaded successfully as '{output_path}' (EXACT 1280x720).")
 
     except Exception as e:
         logging.error(f"Failed to download the video: {e}")
