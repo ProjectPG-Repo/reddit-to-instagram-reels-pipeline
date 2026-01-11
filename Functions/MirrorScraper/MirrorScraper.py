@@ -92,11 +92,25 @@ def download_video(url, output_path):
                 'key': 'FFmpegVideoConvertor',
                 'preferedformat': 'mp4',
             }],
-                'postprocessor_args': [
-                '-vf', 'scale=1280:720',
-                '-c:v', 'libx264',
+            'postprocessor_args': [
+                # Force proper aspect and padding
+                '-vf',
+                'scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2,setsar=1',
+                
+                # Lock format
                 '-pix_fmt', 'yuv420p',
-                '-c:a', 'aac'
+                '-r', '30',
+                '-profile:v', 'high',
+                '-level', '4.0',
+                
+                # Audio
+                '-c:a', 'aac',
+                '-b:a', '160k',
+                
+                # Video codec
+                '-c:v', 'libx264',
+                '-preset', 'medium',
+                '-crf', '18'
             ],
             'http_headers': {
                 'User-Agent': 'Mozilla/5.0'
