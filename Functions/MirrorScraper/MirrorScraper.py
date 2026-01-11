@@ -7,9 +7,6 @@ import tempfile
 from yt_dlp import YoutubeDL
 import re
 from datetime import datetime, timedelta, timezone
-import glob
-import subprocess
-import imageio_ffmpeg   # REQUIRED for bundled ffmpeg
 
 storage_connection_string = os.getenv('AzureWebJobsStorage')
 inbound_container_name = os.getenv('inboundBlobStorage')
@@ -81,78 +78,50 @@ def get_mirror_link(post):
         logging.error(f"Error getting mirror link: {e}")
     return None
 
-def _run_ffmpeg_force_720p(input_path: str, output_path: str) -> None:
-    ffmpeg_path = imageio_ffmpeg.get_ffmpeg_exe()
-
-    vf = (
-        "scale=1280:720:force_original_aspect_ratio=decrease,"
-        "pad=1280:720:(ow-iw)/2:(oh-ih)/2,setsar=1"
-    )
-
-    cmd = [
-        ffmpeg_path,
-        "-y",
-        "-hide_banner",
-        "-loglevel", "error",
-        "-i", input_path,
-
-        "-vf", vf,
-        "-fps_mode", "cfr",
-        "-r", "30",
-
-        "-c:v", "libx264",
-        "-pix_fmt", "yuv420p",
-        "-preset", "medium",
-        "-crf", "18",
-        "-profile:v", "high",
-        "-level", "4.0",
-
-        "-c:a", "aac",
-        "-b:a", "160k",
-        "-movflags", "+faststart",
-
-        output_path,
-    ]
-
-    subprocess.run(cmd, check=True)
-
-
 def download_video(url, output_path):
-    logging.info(f"Downloading video from {url}...")
-
-    base = os.path.splitext(output_path)[0]
-    template = base + ".source.%(ext)s"
-
-    with YoutubeDL({
-        "outtmpl": template,
-        "format": "bestvideo+bestaudio/best",
-        "merge_output_format": "mp4",
-        "quiet": True,
-        "noprogress": True,
-    }) as ydl:
-        ydl.extract_info(url, download=True)
-
-    import glob
-    sources = sorted(glob.glob(base + ".source.*"), key=os.path.getmtime, reverse=True)
-    if not sources:
-        raise RuntimeError("Download failed")
-
-    source_path = sources[0]
-
-    tmp_out = base + ".720tmp.mp4"
-    _run_ffmpeg_force_720p(source_path, tmp_out)
-
-    if os.path.exists(output_path):
-        os.remove(output_path)
-    os.rename(tmp_out, output_path)
-
+    """
+    Download a video from various platforms (including mirror sites) using yt-dlp.
+    """
     try:
-        os.remove(source_path)
-    except OSError:
-        pass
-
-    logging.info("Guaranteed 1280×720 MP4 produced.")
-
+        logging.info(f"Downloading video from {url}...")
+        ydl_opts = {
+            'outtmpl': output_path,
+            'format': 'bestvideo[ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]',
+            'merge_output_format': 'mp4',
+            'postprocessors': [{
+                'key': 'FFmpegVideoConvertor',
+                'preferedformat': 'mp4',
+            }],
+            'postprocessor_args': [
+                # Force proper aspect and padding
+                '-vf',
+                'scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2,setsar=1',
+                
+                # Lock format
+                '-pix_fmt', 'yuv420p',
+                '-r', '30',
+                '-profile:v', 'high',
+                '-level', '4.0',
+                
+                # Audio
+                '-c:a', 'aac',
+                '-b:a', '160k',
+                
+                # Video codec
+                '-c:v', 'libx264',
+                '-preset', 'medium',
+                '-crf', '18'
+            ],
+            'http_headers': {
+                'User-Agent': 'Mozilla/5.0'
+            }
+        }
+        with YoutubeDL(ydl_opts) as ydl:
+            ydl.download([url])
+            logging.info(f"Video downloaded successfully as '{output_path}'")
+    except Exception as e:
+        logging.error(f"Failed to download the video: {e}")
+        raise
 
 def initialize_blob_service(connection_string):
     """Initialize the Blob Service Client."""
