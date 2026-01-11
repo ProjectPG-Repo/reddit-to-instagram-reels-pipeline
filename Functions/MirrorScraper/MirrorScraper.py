@@ -92,6 +92,12 @@ def download_video(url, output_path):
                 'key': 'FFmpegVideoConvertor',
                 'preferedformat': 'mp4',
             }],
+                'postprocessor_args': [
+                '-vf', 'scale=1280:720',
+                '-c:v', 'libx264',
+                '-pix_fmt', 'yuv420p',
+                '-c:a', 'aac'
+            ],
             'http_headers': {
                 'User-Agent': 'Mozilla/5.0'
             }
