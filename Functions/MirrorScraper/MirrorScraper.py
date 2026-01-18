@@ -6,7 +6,13 @@ from azure.storage.blob import BlobServiceClient
 import tempfile
 from yt_dlp import YoutubeDL
 import re
-from datetime import datetime, timedelta, timezone
+from moviepy import VideoFileClip
+import uuid
+
+# Create a unique temporary directory for this invocation 
+TEMP_DIR = tempfile.mkdtemp(prefix=f"reddit_scraper_{uuid.uuid4().hex}_")
+os.environ["IMAGEIO_TEMP"] = TEMP_DIR
+os.environ["TMPDIR"] = TEMP_DIR
 
 storage_connection_string = os.getenv('AzureWebJobsStorage')
 inbound_container_name = os.getenv('inboundBlobStorage')
@@ -79,49 +85,31 @@ def get_mirror_link(post):
     return None
 
 def download_video(url, output_path):
-    """
-    Download a video from various platforms (including mirror sites) using yt-dlp.
-    """
-    try:
-        logging.info(f"Downloading video from {url}...")
-        ydl_opts = {
-            'outtmpl': output_path,
-            'format': 'bestvideo[ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]',
-            'merge_output_format': 'mp4',
-            'postprocessors': [{
-                'key': 'FFmpegVideoConvertor',
-                'preferedformat': 'mp4',
-            }],
-            'postprocessor_args': [
-                # Force proper aspect and padding
-                '-vf',
-                'scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2,setsar=1',
-                
-                # Lock format
-                '-pix_fmt', 'yuv420p',
-                '-r', '30',
-                '-profile:v', 'high',
-                '-level', '4.0',
-                
-                # Audio
-                '-c:a', 'aac',
-                '-b:a', '160k',
-                
-                # Video codec
-                '-c:v', 'libx264',
-                '-preset', 'medium',
-                '-crf', '18'
-            ],
-            'http_headers': {
-                'User-Agent': 'Mozilla/5.0'
-            }
-        }
-        with YoutubeDL(ydl_opts) as ydl:
-            ydl.download([url])
-            logging.info(f"Video downloaded successfully as '{output_path}'")
-    except Exception as e:
-        logging.error(f"Failed to download the video: {e}")
-        raise
+    with tempfile.NamedTemporaryFile(suffix='.mp4', delete=False, dir=TEMP_DIR) as temp_file:
+        temp_output = temp_file.name
+    
+    ydl_opts = {
+        'format': 'best',
+        'outtmpl': temp_output,
+    }
+    
+    with YoutubeDL(ydl_opts) as ydl:
+        ydl.download([url])
+    
+    # Resize to 720p using moviepy
+    with VideoFileClip(temp_output) as clip:
+        resized_clip = clip.resized((1280, 720))
+        resized_clip.write_videofile(
+            output_path,
+            codec='libx264',
+            audio_codec='aac',
+            preset="veryfast",
+            bitrate="2000k",
+            ffmpeg_params=["-pix_fmt", "yuv420p", "-b:a", "96k"]
+        )
+    
+    # Clean up temp file
+    os.remove(temp_output)
 
 def initialize_blob_service(connection_string):
     """Initialize the Blob Service Client."""
