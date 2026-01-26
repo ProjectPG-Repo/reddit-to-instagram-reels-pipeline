@@ -101,10 +101,15 @@ def download_video(url, output_path):
         raise RuntimeError("yt-dlp produced no output file")
     downloaded_path = candidates[0]
 
-    # Optional: log what you got
     logging.info("Downloaded file: %s (%d bytes)", downloaded_path, os.path.getsize(downloaded_path))
 
-    with VideoFileClip(downloaded_path) as clip:
+    # IMPORTANT: force MoviePy temp audio into a writable folder
+    temp_audio = os.path.join(TEMP_DIR, f"temp_audio_{uuid.uuid4().hex}.m4a")
+
+    clip = None
+    resized = None
+    try:
+        clip = VideoFileClip(downloaded_path)
         resized = clip.resized((1280, 720))
         resized.write_videofile(
             output_path,
@@ -112,10 +117,20 @@ def download_video(url, output_path):
             audio_codec="aac",
             preset="veryfast",
             bitrate="2000k",
+            temp_audiofile=temp_audio,   
             ffmpeg_params=["-pix_fmt", "yuv420p", "-b:a", "96k"],
         )
+    finally:
+        if resized:
+            resized.close()
+        if clip:
+            clip.close()
 
-    os.remove(downloaded_path)
+        # cleanup
+        if os.path.exists(downloaded_path):
+            os.remove(downloaded_path)
+        if os.path.exists(temp_audio):
+            os.remove(temp_audio)
 
 def initialize_blob_service(connection_string):
     """Initialize the Blob Service Client."""
