@@ -8,6 +8,7 @@ from yt_dlp import YoutubeDL
 import re
 from moviepy import VideoFileClip
 import uuid
+import glob
 
 # Create a unique temporary directory for this invocation 
 TEMP_DIR = tempfile.mkdtemp(prefix=f"reddit_scraper_{uuid.uuid4().hex}_")
@@ -85,31 +86,36 @@ def get_mirror_link(post):
     return None
 
 def download_video(url, output_path):
-    with tempfile.NamedTemporaryFile(suffix='.mp4', delete=False, dir=TEMP_DIR) as temp_file:
-        temp_output = temp_file.name
-    
+    base = os.path.join(TEMP_DIR, f"dl_{uuid.uuid4().hex}")
     ydl_opts = {
-        'format': 'best',
-        'outtmpl': temp_output,
+        "format": "best",
+        "outtmpl": base + ".%(ext)s",
+        "http_headers": {"User-Agent": "Mozilla/5.0"},
     }
-    
+
     with YoutubeDL(ydl_opts) as ydl:
         ydl.download([url])
-    
-    # Resize to 720p using moviepy
-    with VideoFileClip(temp_output) as clip:
-        resized_clip = clip.resized((1280, 720))
-        resized_clip.write_videofile(
+
+    candidates = glob.glob(base + ".*")
+    if not candidates:
+        raise RuntimeError("yt-dlp produced no output file")
+    downloaded_path = candidates[0]
+
+    # Optional: log what you got
+    logging.info("Downloaded file: %s (%d bytes)", downloaded_path, os.path.getsize(downloaded_path))
+
+    with VideoFileClip(downloaded_path) as clip:
+        resized = clip.resized((1280, 720))
+        resized.write_videofile(
             output_path,
-            codec='libx264',
-            audio_codec='aac',
+            codec="libx264",
+            audio_codec="aac",
             preset="veryfast",
             bitrate="2000k",
-            ffmpeg_params=["-pix_fmt", "yuv420p", "-b:a", "96k"]
+            ffmpeg_params=["-pix_fmt", "yuv420p", "-b:a", "96k"],
         )
-    
-    # Clean up temp file
-    os.remove(temp_output)
+
+    os.remove(downloaded_path)
 
 def initialize_blob_service(connection_string):
     """Initialize the Blob Service Client."""
