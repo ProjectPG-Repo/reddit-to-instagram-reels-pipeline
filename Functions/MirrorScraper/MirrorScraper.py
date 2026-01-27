@@ -117,6 +117,8 @@ def download_video(url, output_path):
             audio_codec="aac",
             preset="veryfast",
             bitrate="2000k",
+            audio_bitrate="96k",   # 96 kbps audio
+            audio_fps=48000,       # 48 kHz sample rate
             temp_audiofile=temp_audio,   
             ffmpeg_params=["-pix_fmt", "yuv420p", "-b:a", "96k"],
         )
