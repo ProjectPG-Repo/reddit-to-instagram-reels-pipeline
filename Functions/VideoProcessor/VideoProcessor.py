@@ -123,10 +123,20 @@ def transcribe_video_to_srt(video_path, speech_key, service_region, output_srt_p
                 for i, (text, start, end) in enumerate(subtitles):
                     srt_file.write(f"{i+1}\n{format_timestamp(start)} --> {format_timestamp(end)}\n{text}\n\n")
             logging.info(f"SRT file successfully saved to: {output_srt_path}")
+
+        # temporary measure while subtitle issue is being fixed
+        else:
+            logging.warning("No subtitles generated. Continuing without subtitles.")
+            open(output_srt_path, "w", encoding="utf-8").close()  # create empty SRT
+            return []
+
+        '''
             
         else:
             logging.warning("No subtitles generated.")
             raise FileNotFoundError("Transcription completed but no subtitles were generated.")
+
+       '''
 
     except Exception as ex:
         logging.error(f"Transcription failed: {ex}")
