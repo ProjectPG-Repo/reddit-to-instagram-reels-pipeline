@@ -9,9 +9,6 @@ import re
 from moviepy import VideoFileClip
 import uuid
 import glob
-import struct
-from typing import Optional, Tuple
-import requests
 
 # Create a unique temporary directory for this invocation 
 TEMP_DIR = tempfile.mkdtemp(prefix=f"reddit_scraper_{uuid.uuid4().hex}_")
@@ -51,6 +48,18 @@ def find_video_posts(subreddit, desired_video_count, container_client):
             continue
         # Only accept livestream platform links
         if any(platform in post.url for platform in ["twitch.tv", "youtube.com", "kick.com", "v.redd.it"]):
+            # Check duration for v.redd.it videos
+            if "v.redd.it" in post.url:
+                try:
+                    if post.media and 'reddit_video' in post.media:
+                        duration = post.media['reddit_video'].get('duration', 0)
+                        if duration > 90:
+                            logging.info(f"Skipping post: {post.title} (Duration: {duration}s exceeds 90 seconds)")
+                            continue
+                except Exception as e:
+                    logging.warning(f"Could not check duration for {post.title}: {e}")
+                    continue
+            
             sanitized_title = sanitize_title(post.title)
             blob_name = f"{sanitized_title}.txt"
             # Skip if already uploaded
@@ -88,239 +97,6 @@ def get_mirror_link(post):
         logging.error(f"Error getting mirror link: {e}")
     return None
 
-# -------- MP4 Duration Extraction Helper Functions --------
-def _u32(b: bytes) -> int:
-    return struct.unpack(">I", b)[0]
-
-
-def _u64(b: bytes) -> int:
-    return struct.unpack(">Q", b)[0]
-
-
-def _iter_atoms(buf: bytes, start: int = 0, end: Optional[int] = None):
-    """
-    Yields (atom_type, atom_start, atom_size, header_size, atom_payload_start, atom_payload_end)
-    over a bytes buffer.
-    """
-    if end is None:
-        end = len(buf)
-    i = start
-    while i + 8 <= end:
-        size = _u32(buf[i : i + 4])
-        atype = buf[i + 4 : i + 8].decode("latin-1", errors="replace")
-        header = 8
-        if size == 1:
-            # extended 64-bit size
-            if i + 16 > end:
-                break
-            size = _u64(buf[i + 8 : i + 16])
-            header = 16
-        elif size == 0:
-            # extends to end of file (we only have a buffer; extend to end of buffer)
-            size = end - i
-
-        atom_start = i
-        atom_end = i + size
-        if atom_end > end:
-            # Incomplete atom in this buffer
-            break
-
-        payload_start = i + header
-        payload_end = atom_end
-        yield atype, atom_start, size, header, payload_start, payload_end
-        i = atom_end
-
-
-def _find_moov_and_mvhd(buf: bytes) -> Optional[Tuple[int, int]]:
-    """
-    Find mvhd atom within moov in the provided buffer.
-    Returns (mvhd_payload_start, mvhd_payload_end) or None
-    """
-    for atype, astart, asize, header, pstart, pend in _iter_atoms(buf):
-        if atype == "moov":
-            # moov is a container; search inside it
-            for t2, s2, sz2, h2, ps2, pe2 in _iter_atoms(buf, start=pstart, end=pend):
-                if t2 == "mvhd":
-                    return ps2, pe2
-    return None
-
-
-def _parse_mvhd_duration_seconds(mvhd_payload: bytes) -> Optional[float]:
-    """
-    Parse mvhd payload bytes and return duration in seconds.
-    mvhd payload starts immediately after atom header (size+type[+ext]).
-    """
-    if len(mvhd_payload) < 20:
-        return None
-
-    version = mvhd_payload[0]
-    # flags = mvhd_payload[1:4]  # unused
-    if version == 0:
-        # creation(4) modification(4) timescale(4) duration(4)
-        if len(mvhd_payload) < 4 + 4 + 4 + 4 + 4:
-            return None
-        timescale = _u32(mvhd_payload[12:16])
-        duration = _u32(mvhd_payload[16:20])
-    elif version == 1:
-        # creation(8) modification(8) timescale(4) duration(8)
-        if len(mvhd_payload) < 4 + 8 + 8 + 4 + 8:
-            return None
-        timescale = _u32(mvhd_payload[20:24])
-        duration = _u64(mvhd_payload[24:32])
-    else:
-        return None
-
-    if timescale == 0:
-        return None
-    return duration / timescale
-
-
-def _http_range_get(url: str, start: int, end_inclusive: int, timeout: int = 20) -> bytes:
-    headers = {"Range": f"bytes={start}-{end_inclusive}"}
-    r = requests.get(url, headers=headers, timeout=timeout)
-    # 206 Partial Content is ideal, but some servers might still return 200
-    r.raise_for_status()
-    return r.content
-
-
-def resolve_media_url(url: str) -> Tuple[str, Optional[str]]:
-    """
-    Resolve the input page/link to a direct media URL (usually mp4/m3u8) using yt-dlp.
-    No subprocess, no download.
-    Returns: (media_url, ext_guess)
-    """
-    ydl_opts = {
-        "quiet": True,
-        "skip_download": True,
-        "noplaylist": True,
-    }
-    with YoutubeDL(ydl_opts) as ydl:
-        info = ydl.extract_info(url, download=False)
-
-    # Some extractors put the direct URL at top-level
-    if isinstance(info, dict) and info.get("url"):
-        return info["url"], info.get("ext")
-
-    # Otherwise choose a "best" format url
-    formats = (info or {}).get("formats") or []
-    formats = [f for f in formats if isinstance(f, dict) and f.get("url")]
-
-    if not formats:
-        raise RuntimeError("yt-dlp did not return a direct media URL")
-
-    # Prefer video (vcodec != none), then highest bitrate
-    formats.sort(
-        key=lambda f: (
-            f.get("vcodec") != "none",
-            f.get("tbr") or 0,
-            f.get("filesize") or 0,
-        ),
-        reverse=True,
-    )
-    best = formats[0]
-    return best["url"], best.get("ext")
-
-
-def mp4_duration_seconds(url: str, max_probe_mb: int = 24) -> Optional[int]:
-    """
-    Try to compute MP4 duration by reading only parts of the file (Range requests).
-    Falls back to streaming the beginning if Range is unsupported.
-
-    max_probe_mb: maximum total probe budget for streaming fallback.
-    """
-    # 1) Try head chunks to catch "fast start" MP4s (moov at beginning)
-    head_sizes = [256 * 1024, 1024 * 1024, 2 * 1024 * 1024, 4 * 1024 * 1024]  # up to 4MB
-    for sz in head_sizes:
-        try:
-            buf = _http_range_get(url, 0, sz - 1)
-            loc = _find_moov_and_mvhd(buf)
-            if loc:
-                ps, pe = loc
-                sec = _parse_mvhd_duration_seconds(buf[ps:pe])
-                if sec is not None:
-                    return int(round(sec))
-        except requests.RequestException:
-            break  # try other approaches
-
-    # 2) Try tail chunks (moov often at the end if not optimized)
-    tail_sizes = [2 * 1024 * 1024, 6 * 1024 * 1024, 12 * 1024 * 1024]  # up to 12MB from end
-    # Need content length
-    try:
-        h = requests.head(url, timeout=15, allow_redirects=True)
-        h.raise_for_status()
-        clen = h.headers.get("Content-Length")
-        total = int(clen) if clen and clen.isdigit() else None
-    except requests.RequestException:
-        total = None
-
-    if total:
-        for sz in tail_sizes:
-            start = max(0, total - sz)
-            try:
-                buf = _http_range_get(url, start, total - 1)
-                loc = _find_moov_and_mvhd(buf)
-                if loc:
-                    ps, pe = loc
-                    sec = _parse_mvhd_duration_seconds(buf[ps:pe])
-                    if sec is not None:
-                        return int(round(sec))
-            except requests.RequestException:
-                # ignore and keep trying
-                pass
-
-    # 3) Streaming fallback: read the start of the file progressively until moov/mvhd appears
-    # (Some servers ignore Range. This reads at most max_probe_mb.)
-    try:
-        with requests.get(url, stream=True, timeout=20) as r:
-            r.raise_for_status()
-            buf = bytearray()
-            limit = max_probe_mb * 1024 * 1024
-            for chunk in r.iter_content(chunk_size=256 * 1024):
-                if not chunk:
-                    continue
-                buf.extend(chunk)
-                if len(buf) > limit:
-                    break
-                loc = _find_moov_and_mvhd(buf)
-                if loc:
-                    ps, pe = loc
-                    sec = _parse_mvhd_duration_seconds(bytes(buf[ps:pe]))
-                    if sec is not None:
-                        return int(round(sec))
-    except requests.RequestException:
-        pass
-
-    return None
-
-
-def get_video_duration(url):
-    """
-    Get video duration in seconds without downloading the entire video.
-    Uses efficient MP4 metadata extraction via Range requests.
-    
-    Args:
-        url (str): URL of the video or page containing the video
-        
-    Returns:
-        int or None: Duration in seconds, or None if unable to determine
-    """
-    try:
-        # Resolve page/link to direct media URL
-        media_url, ext = resolve_media_url(url)
-        logging.info(f"Resolved media URL (ext={ext}): {media_url}")
-
-        # Extract duration from MP4 metadata
-        dur = mp4_duration_seconds(media_url)
-        if dur is None:
-            logging.warning("Could not extract duration from MP4 metadata (moov/mvhd not found in probe window).")
-            return None
-
-        logging.info(f"Duration (seconds): {dur}")
-        return dur
-
-    except Exception as e:
-        logging.warning(f"Could not get video duration for {url}: {e}")
-        return None
 
 def download_video(url, output_path):
     base = os.path.join(TEMP_DIR, f"dl_{uuid.uuid4().hex}")
@@ -444,13 +220,7 @@ def main(MirrorScraperTimer: func.TimerRequest) -> None:
                 if not mirror_url:
                     logging.warning(f"No mirror found for post: {post.title}")
                     continue
-                
-                # Check video duration and skip if > 90 seconds
-                duration = get_video_duration(mirror_url)
-                logging.info(f"Video duration for '{post.title}': {duration} seconds")
-                if duration and duration > 90:
-                    logging.info(f"Skipping post due to duration: {post.title} ({duration} seconds)")
-                    continue
+            
 
                 video_file_path = os.path.join(temp_dir, f"video_{index}.mp4")
                 
