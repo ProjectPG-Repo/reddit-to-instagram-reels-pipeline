@@ -233,6 +233,7 @@ def main(MirrorScraperTimer: func.TimerRequest) -> None:
                 
                 # Check video duration and skip if > 90 seconds
                 duration = get_video_duration(mirror_url)
+                logging.info(f"Video duration for '{post.title}': {duration} seconds")
                 if duration and duration > 90:
                     logging.info(f"Skipping post due to duration: {post.title} ({duration} seconds)")
                     continue
