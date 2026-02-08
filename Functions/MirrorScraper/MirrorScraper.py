@@ -52,11 +52,11 @@ def find_video_posts(subreddit, desired_video_count, container_client):
             blob_name = f"{sanitized_title}.txt"
             # Skip if already uploaded
             if blob_name in existing_blobs:
-                logging.info(f"Skipping already processed post: {post.title}")
+                logging.info(f"Found already processed post: {post.title}")
                 continue
             # Select this post
             video_posts.append(post)
-            logging.info(f"Selected post: {post.title} (Score: {post.score})")
+            logging.info(f"Found post: {post.title} (Score: {post.score})")
             # Stop if we've found enough
             if len(video_posts) >= desired_video_count:
                 break
@@ -84,6 +84,29 @@ def get_mirror_link(post):
     except Exception as e:
         logging.error(f"Error getting mirror link: {e}")
     return None
+
+def get_video_duration(url):
+    """
+    Get video duration in seconds without downloading the entire video.
+    
+    Args:
+        url (str): URL of the video
+        
+    Returns:
+        int or None: Duration in seconds, or None if unable to determine
+    """
+    try:
+        ydl_opts = {
+            "quiet": True,
+            "no_warnings": True,
+            "socket_timeout": 30,
+        }
+        with YoutubeDL(ydl_opts) as ydl:
+            info = ydl.extract_info(url, download=False)
+            return info.get('duration')
+    except Exception as e:
+        logging.warning(f"Could not get video duration for {url}: {e}")
+        return None
 
 def download_video(url, output_path):
     base = os.path.join(TEMP_DIR, f"dl_{uuid.uuid4().hex}")
@@ -188,15 +211,30 @@ def main(MirrorScraperTimer: func.TimerRequest) -> None:
         logging.warning("No video posts found.")
         return
     
+    # Only process the top 2 videos to avoid timeout
+    posts_to_process = posts[:2]
+    
+    # Log which posts are being selected
+    if len(posts_to_process) > 0:
+        logging.info(f"Selected: {posts_to_process[0].title} (Score: {posts_to_process[0].score}) (Most upvotes)")
+    if len(posts_to_process) > 1:
+        logging.info(f"Selected: {posts_to_process[1].title} (Score: {posts_to_process[1].score}) (Runner-up)")
+    
     results = []
     success_count = 0
     
     with tempfile.TemporaryDirectory() as temp_dir:
-        for index, post in enumerate(posts):
+        for index, post in enumerate(posts_to_process):
             try:
                 mirror_url = get_mirror_link(post)
                 if not mirror_url:
                     logging.warning(f"No mirror found for post: {post.title}")
+                    continue
+                
+                # Check video duration and skip if > 90 seconds
+                duration = get_video_duration(mirror_url)
+                if duration and duration > 90:
+                    logging.info(f"Skipping post due to duration: {post.title} ({duration} seconds)")
                     continue
 
                 video_file_path = os.path.join(temp_dir, f"video_{index}.mp4")
