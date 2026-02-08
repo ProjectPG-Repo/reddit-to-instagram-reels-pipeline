@@ -6,7 +6,14 @@ from azure.storage.blob import BlobServiceClient
 import tempfile
 from yt_dlp import YoutubeDL
 import re
-from datetime import datetime, timedelta, timezone
+from moviepy import VideoFileClip
+import uuid
+import glob
+
+# Create a unique temporary directory for this invocation 
+TEMP_DIR = tempfile.mkdtemp(prefix=f"reddit_scraper_{uuid.uuid4().hex}_")
+os.environ["IMAGEIO_TEMP"] = TEMP_DIR
+os.environ["TMPDIR"] = TEMP_DIR
 
 storage_connection_string = os.getenv('AzureWebJobsStorage')
 inbound_container_name = os.getenv('inboundBlobStorage')
@@ -35,12 +42,12 @@ def find_video_posts(subreddit, desired_video_count, container_client):
     # Get list of existing blob filenames to avoid duplicates
     existing_blobs = [blob.name.split('/')[-1] for blob in container_client.list_blobs()]
     # Check the top posts of the day
-    for post in subreddit.top(limit=20, time_filter='day'):
+    for post in subreddit.hot(limit=20):
         # Skip NSFW or low-upvote posts
         if post.over_18 or post.score < 200:
             continue
         # Only accept livestream platform links
-        if any(platform in post.url for platform in ["twitch.tv", "youtube.com", "kick.com"]):
+        if any(platform in post.url for platform in ["twitch.tv", "youtube.com", "kick.com", "v.redd.it"]):
             sanitized_title = sanitize_title(post.title)
             blob_name = f"{sanitized_title}.txt"
             # Skip if already uploaded
@@ -79,29 +86,54 @@ def get_mirror_link(post):
     return None
 
 def download_video(url, output_path):
-    """
-    Download a video from various platforms (including mirror sites) using yt-dlp.
-    """
+    base = os.path.join(TEMP_DIR, f"dl_{uuid.uuid4().hex}")
+    ydl_opts = {
+        "format": "best",
+        "outtmpl": base + ".%(ext)s",
+        "http_headers": {"User-Agent": "Mozilla/5.0"},
+    }
+
+    with YoutubeDL(ydl_opts) as ydl:
+        ydl.download([url])
+
+    candidates = glob.glob(base + ".*")
+    if not candidates:
+        raise RuntimeError("yt-dlp produced no output file")
+    downloaded_path = candidates[0]
+
+    logging.info("Downloaded file: %s (%d bytes)", downloaded_path, os.path.getsize(downloaded_path))
+
+    # IMPORTANT: force MoviePy temp audio into a writable folder
+    temp_audio = os.path.join(TEMP_DIR, f"temp_audio_{uuid.uuid4().hex}.m4a")
+
+    clip = None
+    resized = None
     try:
-        logging.info(f"Downloading video from {url}...")
-        ydl_opts = {
-            'outtmpl': output_path,
-            'format': 'bestvideo[ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]',
-            'merge_output_format': 'mp4',
-            'postprocessors': [{
-                'key': 'FFmpegVideoConvertor',
-                'preferedformat': 'mp4',
-            }],
-            'http_headers': {
-                'User-Agent': 'Mozilla/5.0'
-            }
-        }
-        with YoutubeDL(ydl_opts) as ydl:
-            ydl.download([url])
-            logging.info(f"Video downloaded successfully as '{output_path}'")
-    except Exception as e:
-        logging.error(f"Failed to download the video: {e}")
-        raise
+        clip = VideoFileClip(downloaded_path)
+        resized = clip.resized((1280, 720))
+        resized.write_videofile(
+            output_path,
+            codec="libx264",
+            audio_codec="aac",
+            preset="veryfast",
+            bitrate="2000k",
+            audio_bitrate="96k",   
+            audio_fps=48000,  
+            fps=60,    
+            temp_audiofile=temp_audio,   
+            ffmpeg_params=["-pix_fmt", "yuv420p", "-b:a", "96k"],
+        )
+    finally:
+        if resized:
+            resized.close()
+        if clip:
+            clip.close()
+
+        # cleanup
+        if os.path.exists(downloaded_path):
+            os.remove(downloaded_path)
+        if os.path.exists(temp_audio):
+            os.remove(temp_audio)
 
 def initialize_blob_service(connection_string):
     """Initialize the Blob Service Client."""
