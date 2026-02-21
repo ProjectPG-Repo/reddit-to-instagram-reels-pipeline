@@ -44,7 +44,7 @@ def find_video_posts(subreddit, desired_video_count, container_client):
     # Check the top posts of the day
     for post in subreddit.hot(limit=20):
         # Skip NSFW or low-upvote posts
-        if post.over_18 or post.score < 200:
+        if post.over_18 or post.score < 400:
             continue
         # Only accept livestream platform links
         if any(platform in post.url for platform in ["twitch.tv", "youtube.com", "kick.com", "v.redd.it"]):
