@@ -53,6 +53,11 @@ def find_video_posts(subreddit, desired_video_count, container_client):
                 try:
                     if post.media and 'reddit_video' in post.media:
                         duration = post.media['reddit_video'].get('duration', 0)
+                        height = post.media['reddit_video'].get('height', 0)
+                        width = post.media['reddit_video'].get('width', 0)
+                        if (width, height) not in [(1280, 720), (1920, 1080)]:
+                            logging.info(f"Skipping post: {post.title} (Resolution: {width}x{height} is not 720p or 1080p)")
+                            continue
                         if duration > 90:
                             logging.info(f"Skipping post: {post.title} (Duration: {duration}s exceeds 90 seconds)")
                             continue
