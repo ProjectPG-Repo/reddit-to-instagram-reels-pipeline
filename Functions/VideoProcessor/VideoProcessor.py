@@ -661,7 +661,6 @@ def main(blob: func.InputStream) -> None:
         # Ensure the directories exist
         os.makedirs(os.path.dirname(input_file_path), exist_ok=True)
         os.makedirs(os.path.dirname(output_file_path), exist_ok=True)
-        #os.makedirs(os.path.dirname(output_srt_path), exist_ok=True)
         os.makedirs(os.path.dirname(font_path), exist_ok=True)
         os.makedirs(os.path.dirname(emoji_font_path), exist_ok=True)
         os.makedirs(os.path.dirname(logo_font_path), exist_ok=True)
@@ -682,11 +681,8 @@ def main(blob: func.InputStream) -> None:
         logging.info(f"Downloading logo {logo_blob_name} to: {logo_font_path}")
         download_blob(logo_container_client, logo_blob_name, logo_font_path)
 
-        # Create and store SRT file to temp
-        #logging.info(f"Starting transcription to create SRT file: {output_srt_path}")
-        #transcribe_video_to_srt(input_file_path, speech_key, speech_service_region, output_srt_path)
-        # DOwNLOAD SRT FILE FROM srtblobs
-        srt_blob_name = f"{os.path.splitext(input_blob_name)[0]}.en.srt"
+        # Create and store SRT file to temp based on the input video name, if it doesn't exist create an empty SRT file to avoid processing errors downstream
+        srt_blob_name = f"{os.path.splitext(input_blob_name.removeprefix('inbound/'))[0]}.en.srt"
         srt_path = os.path.join(temp_dir, srt_blob_name)
 
         try:
