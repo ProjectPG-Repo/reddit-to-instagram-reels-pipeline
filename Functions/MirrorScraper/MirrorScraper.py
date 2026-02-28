@@ -18,6 +18,7 @@ os.environ["TMPDIR"] = TEMP_DIR
 storage_connection_string = os.getenv('AzureWebJobsStorage')
 inbound_container_name = os.getenv('inboundBlobStorage')
 already_processed_container_name = os.getenv('alreadyprocessedBlobStorage')
+srt_blob_container_name = os.getenv('srtBlobStorage')
 
 reddit = praw.Reddit(
     client_id=os.getenv('RedditClientId'),
@@ -153,6 +154,108 @@ def download_video(url, output_path):
         if os.path.exists(temp_audio):
             os.remove(temp_audio)
 
+def vtt_to_srt(vtt_text: str) -> str:
+    vtt_text = vtt_text.replace("\r\n", "\n").replace("\r", "\n")
+    lines = vtt_text.split("\n")
+
+    out = []
+    cue_index = 1
+    cue_lines = []
+    in_cue = False
+
+    def flush():
+        nonlocal cue_index, cue_lines
+        if cue_lines:
+            out.append(str(cue_index))
+            out.extend(cue_lines)
+            out.append("")
+            cue_index += 1
+            cue_lines = []
+
+    for line in lines:
+        s = line.strip()
+
+        # Skip header and notes
+        if s == "WEBVTT" or s.startswith("NOTE"):
+            continue
+
+        if re.match(r"^\d\d:\d\d:\d\d\.\d\d\d\s-->\s\d\d:\d\d:\d\d\.\d\d\d", s):
+            flush()
+            in_cue = True
+            cue_lines.append(s.replace(".", ","))
+            continue
+
+        if in_cue:
+            if s == "":
+                flush()
+                in_cue = False
+            else:
+                cue_lines.append(line)
+
+    flush()
+    return "\n".join(out).strip() + "\n"
+
+def download_srt(url, output_path):
+    base = os.path.splitext(output_path)[0]
+    temp_output = output_path + '.temp.mp4'
+    
+    try:
+        logging.info(f"Starting download from URL: {url}")
+        
+        # Download video
+        ydl_opts = {
+            "skip_download": True,          # Get the subtitles only
+            "outtmpl": base + ".%(ext)s",
+
+            # Subtitles
+            "writesubtitles": True,
+            "writeautomaticsub": True,
+            "subtitleslangs": ["en"],       # or ["all"]
+            "subtitlesformat": "vtt",
+            "quiet": True,
+        }
+
+        try:
+            with YoutubeDL(ydl_opts) as ydl:
+                ydl.download([url])
+            logging.info(f"Download completed: {temp_output}")
+        except Exception as e:
+            logging.error(f"Failed to download video: {str(e)}")
+            raise
+
+        # Download the subtitle file
+        vtt_files = glob.glob(base + ".*.vtt") + glob.glob(base + ".vtt")
+        if vtt_files:
+            # pick first; if you download multiple languages, loop them all
+            for vtt_path in vtt_files:
+                with open(vtt_path, "r", encoding="utf-8", errors="ignore") as f:
+                    vtt_text = f.read()
+
+                srt_text = vtt_to_srt(vtt_text)
+
+                # Preserve lang code in filename if present
+                # base.en.vtt -> base.en.srt
+                srt_path = os.path.splitext(vtt_path)[0] + ".srt"
+                with open(srt_path, "w", encoding="utf-8") as f:
+                    f.write(srt_text)
+
+                logging.info(f"Subtitles converted: {vtt_path} -> {srt_path}")
+        else:
+            logging.info("No VTT subtitles found to convert.")
+
+    except Exception as e:
+        logging.error(f"SRT generation failed: {str(e)}", exc_info=True)
+        
+        # Clean up temp file on error
+        try:
+            if os.path.exists(temp_output):
+                os.remove(temp_output)
+                logging.info(f"Cleaned up temporary file after error: {temp_output}")
+        except Exception as cleanup_error:
+            logging.warning(f"Failed to clean up temp file: {str(cleanup_error)}")
+        
+        return False
+
 def initialize_blob_service(connection_string):
     """Initialize the Blob Service Client."""
     if not connection_string:
@@ -199,6 +302,7 @@ def main(MirrorScraperTimer: func.TimerRequest) -> None:
 
     inbound_container_client = get_container_client(blob_service_client, inbound_container_name)
     already_processed_container_client = get_container_client(blob_service_client, already_processed_container_name)
+    srt_container_client = get_container_client(blob_service_client, srt_blob_container_name)
     
     # Return just the most popular video in the last x hours
     posts = find_video_posts(subreddit, desired_video_count=5, container_client=already_processed_container_client)
@@ -228,9 +332,13 @@ def main(MirrorScraperTimer: func.TimerRequest) -> None:
             
 
                 video_file_path = os.path.join(temp_dir, f"video_{index}.mp4")
+                srt_file_path = os.path.join(temp_dir, f"video_{index}.srt")
                 
                 # Download the video
                 download_video(mirror_url, video_file_path)
+                # Download the vtt file
+                download_srt(mirror_url, srt_file_path)
+
 
                 # Use the title of the post as the blob name
                 sanitized_title = sanitize_title(post.title)
@@ -239,6 +347,10 @@ def main(MirrorScraperTimer: func.TimerRequest) -> None:
 
                 # Upload the video to Azure Blob Storage
                 upload_to_blob(inbound_container_client, video_file_path, blob_name)
+
+                # Upload the srt file to the srt container
+                srt_blob_name = f"{sanitized_title}.srt"
+                upload_to_blob(srt_container_client, srt_file_path, srt_blob_name)
 
                 # Upload the txt file to the alreadyprocessed container
                 already_processed_blob_client = already_processed_container_client.get_blob_client(already_processed_blob_name)
