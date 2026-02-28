@@ -195,66 +195,61 @@ def vtt_to_srt(vtt_text: str) -> str:
     flush()
     return "\n".join(out).strip() + "\n"
 
-def download_srt(url, output_path):
-    base = os.path.splitext(output_path)[0]
-    temp_output = output_path + '.temp.mp4'
-    
+def download_srt(url, base_path):
+    """
+    Downloads English subtitles as VTT and converts to SRT.
+
+    base_path should NOT include extension.
+    Example:
+        /tmp/video_0
+    This will generate:
+        /tmp/video_0.en.vtt
+        /tmp/video_0.en.srt
+    """
+
     try:
-        logging.info(f"Starting download from URL: {url}")
-        
-        # Download video
+        logging.info(f"Starting subtitle download from URL: {url}")
+
         ydl_opts = {
-            "skip_download": True,          # Get the subtitles only
-            "outtmpl": base + ".%(ext)s",
+            "skip_download": True,
+            "outtmpl": base_path + ".%(ext)s",
 
             # Subtitles
             "writesubtitles": True,
             "writeautomaticsub": True,
-            "subtitleslangs": ["en"],       # or ["all"]
+            "subtitleslangs": ["en"],
             "subtitlesformat": "vtt",
             "quiet": True,
         }
 
-        try:
-            with YoutubeDL(ydl_opts) as ydl:
-                ydl.download([url])
-            logging.info(f"Download completed: {temp_output}")
-        except Exception as e:
-            logging.error(f"Failed to download video: {str(e)}")
-            raise
+        with YoutubeDL(ydl_opts) as ydl:
+            ydl.download([url])
 
-        # Download the subtitle file
-        vtt_files = glob.glob(base + ".*.vtt") + glob.glob(base + ".vtt")
-        if vtt_files:
-            # pick first; if you download multiple languages, loop them all
-            for vtt_path in vtt_files:
-                with open(vtt_path, "r", encoding="utf-8", errors="ignore") as f:
-                    vtt_text = f.read()
+        # Force exact expected filename
+        vtt_path = f"{base_path}.en.vtt"
 
-                srt_text = vtt_to_srt(vtt_text)
+        if not os.path.exists(vtt_path):
+            logging.info("No English VTT subtitles found.")
+            return None
 
-                # Preserve lang code in filename if present
-                # base.en.vtt -> base.en.srt
-                srt_path = os.path.splitext(vtt_path)[0] + ".srt"
-                with open(srt_path, "w", encoding="utf-8") as f:
-                    f.write(srt_text)
+        # Convert to SRT
+        with open(vtt_path, "r", encoding="utf-8", errors="ignore") as f:
+            vtt_text = f.read()
 
-                logging.info(f"Subtitles converted: {vtt_path} -> {srt_path}")
-        else:
-            logging.info("No VTT subtitles found to convert.")
+        srt_text = vtt_to_srt(vtt_text)
+
+        srt_path = f"{base_path}.en.srt"
+
+        with open(srt_path, "w", encoding="utf-8") as f:
+            f.write(srt_text)
+
+        logging.info(f"Subtitles converted: {vtt_path} -> {srt_path}")
+
+        return srt_path
 
     except Exception as e:
         logging.error(f"SRT generation failed: {str(e)}", exc_info=True)
-        
-        # Clean up temp file on error
-        try:
-            if os.path.exists(temp_output):
-                os.remove(temp_output)
-                logging.info(f"Cleaned up temporary file after error: {temp_output}")
-        except Exception as cleanup_error:
-            logging.warning(f"Failed to clean up temp file: {str(cleanup_error)}")
-        
-        return False
+        return None
 
 def initialize_blob_service(connection_string):
     """Initialize the Blob Service Client."""
@@ -332,30 +327,35 @@ def main(MirrorScraperTimer: func.TimerRequest) -> None:
             
 
                 video_file_path = os.path.join(temp_dir, f"video_{index}.mp4")
-                srt_file_path = os.path.join(temp_dir, f"video_{index}.en.srt")
+                subtitle_base_path = os.path.join(temp_dir, f"video_{index}")
+
                 
                 # Download the video
                 download_video(mirror_url, video_file_path)
                 # Download the vtt file and convert to srt to store in tmp_dir, then upload to blob storage
-                download_srt(mirror_url, srt_file_path)
+                srt_file_path = download_srt(mirror_url, subtitle_base_path)
 
 
                 # Use the title of the post as the blob name
                 sanitized_title = sanitize_title(post.title)
                 blob_name = f"{sanitized_title}.mp4"
                 already_processed_blob_name =f"{sanitized_title}.txt"
+                srt_blob_name = f"{sanitized_title}.en.srt"
 
                 # Upload the video to Azure Blob Storage
                 upload_to_blob(inbound_container_client, video_file_path, blob_name)
 
-                # Upload the srt file to the srt container
-                srt_blob_name = f"{sanitized_title}.en.srt"
-                upload_to_blob(srt_container_client, srt_file_path, srt_blob_name)
 
                 # Upload the txt file to the alreadyprocessed container
                 logging.info(f"Marking post as processed with blob: {already_processed_blob_name}")
                 already_processed_blob_client = already_processed_container_client.get_blob_client(already_processed_blob_name)
                 already_processed_blob_client.upload_blob(b"", overwrite=True)
+
+                # Upload the srt file to the srt container
+                if srt_file_path:
+                    upload_to_blob(srt_container_client, srt_file_path, srt_blob_name)
+                else:
+                    logging.warning("Skipping SRT upload — no subtitles found.")
                 
                 success_count += 1
                 results.append({
