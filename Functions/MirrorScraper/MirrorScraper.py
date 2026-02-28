@@ -332,7 +332,7 @@ def main(MirrorScraperTimer: func.TimerRequest) -> None:
             
 
                 video_file_path = os.path.join(temp_dir, f"video_{index}.mp4")
-                srt_file_path = os.path.join(temp_dir, f"video_{index}.srt")
+                srt_file_path = os.path.join(temp_dir, f"video_{index}.en.srt")
                 
                 # Download the video
                 download_video(mirror_url, video_file_path)
@@ -353,6 +353,7 @@ def main(MirrorScraperTimer: func.TimerRequest) -> None:
                 upload_to_blob(srt_container_client, srt_file_path, srt_blob_name)
 
                 # Upload the txt file to the alreadyprocessed container
+                logging.info(f"Marking post as processed with blob: {already_processed_blob_name}")
                 already_processed_blob_client = already_processed_container_client.get_blob_client(already_processed_blob_name)
                 already_processed_blob_client.upload_blob(b"", overwrite=True)
                 
