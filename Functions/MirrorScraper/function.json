@@ -6,7 +6,7 @@
             "name": "MirrorScraperTimer",
             "type": "timerTrigger",
             "direction": "in",
-            "schedule": "0 0 1-23/2 * * *"
+            "schedule": "0 */30 * * * *"
         }
     ]
 }

@@ -123,10 +123,20 @@ def transcribe_video_to_srt(video_path, speech_key, service_region, output_srt_p
                 for i, (text, start, end) in enumerate(subtitles):
                     srt_file.write(f"{i+1}\n{format_timestamp(start)} --> {format_timestamp(end)}\n{text}\n\n")
             logging.info(f"SRT file successfully saved to: {output_srt_path}")
+
+        # temporary measure while subtitle issue is being fixed
+        else:
+            logging.warning("No subtitles generated. Continuing without subtitles.")
+            open(output_srt_path, "w", encoding="utf-8").close()  # create empty SRT
+            return []
+
+        '''
             
         else:
             logging.warning("No subtitles generated.")
             raise FileNotFoundError("Transcription completed but no subtitles were generated.")
+
+       '''
 
     except Exception as ex:
         logging.error(f"Transcription failed: {ex}")
@@ -541,19 +551,28 @@ def resize_and_overlay_video(input_video_path, output_video_path, srt_path, font
             )
             caption_clip = ImageClip(caption_image, duration=video.duration).with_position(("center", caption_y_position))
 
-
             subtitle_clips = []
+
+            # Create overlay clip OUTSIDE the loop so it always exists
+            overlay_image_clip = (
+                ImageClip(logo_font_path, duration=video.duration)
+                .resized(height=280)  # Adjust height as needed
+                .with_position(("right", "bottom"))
+            )
+
             for sub in subtitles:
-                start = (sub.start.hours * 3600 + 
-                         sub.start.minutes * 60 + 
-                         sub.start.seconds + 
-                         sub.start.milliseconds / 1000.0)
-                end = (sub.end.hours * 3600 + 
-                       sub.end.minutes * 60 + 
-                       sub.end.seconds + 
-                       sub.end.milliseconds / 1000.0)
-                
-                capitalized_text = sub.text.upper().replace(".", "")
+                start = (sub.start.hours * 3600 +
+                        sub.start.minutes * 60 +
+                        sub.start.seconds +
+                        sub.start.milliseconds / 1000.0)
+                end = (sub.end.hours * 3600 +
+                    sub.end.minutes * 60 +
+                    sub.end.seconds +
+                    sub.end.milliseconds / 1000.0)
+
+                capitalized_text = (sub.text or "").upper().replace(".", "").strip()
+                if not capitalized_text:
+                    continue
 
                 text_image = render_subtitle_image(
                     capitalized_text, (new_width, 120), font_path, emoji_font_path, font_size, text_color
@@ -565,20 +584,15 @@ def resize_and_overlay_video(input_video_path, output_video_path, srt_path, font
                             .with_start(start)
                             .with_end(end)
                             .with_position(("center", subtitle_y_position)))
-                subtitle_clips.append(text_clip)
 
-                overlay_image_clip = (
-                    ImageClip(logo_font_path, duration=video.duration)
-                    .resized(height=280)  # Adjust height as needed
-                    .with_position(("right", "bottom"))
-                )
+                subtitle_clips.append(text_clip)
 
             final_video = CompositeVideoClip([
                 background,
                 resized_video.with_position((x_offset, y_offset)),
-                 caption_clip,
+                caption_clip,
                 *subtitle_clips,
-                overlay_image_clip  # Add the overlay image here
+                overlay_image_clip
             ])
 
             # Set audio
