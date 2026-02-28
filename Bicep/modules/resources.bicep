@@ -164,13 +164,13 @@ resource storageLifecyclePolicy 'Microsoft.Storage/storageAccounts/managementPol
         }
         {
           enabled: true
-          name: 'DeleteBlobsOlderThan24HoursAlreadyProcessed'
+          name: 'DeleteBlobsOlderThan72HoursAlreadyProcessed'
           type: 'Lifecycle'
           definition: {
             actions: {
               baseBlob: {
                 delete: {
-                  daysAfterModificationGreaterThan: 1
+                  daysAfterModificationGreaterThan: 3
                 }
               }
             }

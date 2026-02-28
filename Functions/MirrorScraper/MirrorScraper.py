@@ -44,19 +44,36 @@ def find_video_posts(subreddit, desired_video_count, container_client):
     # Check the top posts of the day
     for post in subreddit.hot(limit=20):
         # Skip NSFW or low-upvote posts
-        if post.over_18 or post.score < 200:
+        if post.over_18 or post.score < 400:
             continue
         # Only accept livestream platform links
         if any(platform in post.url for platform in ["twitch.tv", "youtube.com", "kick.com", "v.redd.it"]):
+            # Check duration for v.redd.it videos
+            if "v.redd.it" in post.url:
+                try:
+                    if post.media and 'reddit_video' in post.media:
+                        duration = post.media['reddit_video'].get('duration', 0)
+                        height = post.media['reddit_video'].get('height', 0)
+                        width = post.media['reddit_video'].get('width', 0)
+                        if (width, height) not in [(1280, 720), (1920, 1080)]:
+                            logging.info(f"Skipping post: {post.title} (Resolution: {width}x{height} is not 720p or 1080p)")
+                            continue
+                        if duration > 90:
+                            logging.info(f"Skipping post: {post.title} (Duration: {duration}s exceeds 90 seconds)")
+                            continue
+                except Exception as e:
+                    logging.warning(f"Could not check duration for {post.title}: {e}")
+                    continue
+            
             sanitized_title = sanitize_title(post.title)
             blob_name = f"{sanitized_title}.txt"
             # Skip if already uploaded
             if blob_name in existing_blobs:
-                logging.info(f"Skipping already processed post: {post.title}")
+                logging.info(f"Found already processed post: {post.title}")
                 continue
             # Select this post
             video_posts.append(post)
-            logging.info(f"Selected post: {post.title} (Score: {post.score})")
+            logging.info(f"Found post: {post.title} (Score: {post.score})")
             # Stop if we've found enough
             if len(video_posts) >= desired_video_count:
                 break
@@ -84,6 +101,7 @@ def get_mirror_link(post):
     except Exception as e:
         logging.error(f"Error getting mirror link: {e}")
     return None
+
 
 def download_video(url, output_path):
     base = os.path.join(TEMP_DIR, f"dl_{uuid.uuid4().hex}")
@@ -188,16 +206,26 @@ def main(MirrorScraperTimer: func.TimerRequest) -> None:
         logging.warning("No video posts found.")
         return
     
+    # Only process the top 2 videos to avoid timeout
+    posts_to_process = posts[:2]
+    
+    # Log which posts are being selected
+    if len(posts_to_process) > 0:
+        logging.info(f"Selected: {posts_to_process[0].title} (Score: {posts_to_process[0].score}) (Most upvotes)")
+    if len(posts_to_process) > 1:
+        logging.info(f"Selected: {posts_to_process[1].title} (Score: {posts_to_process[1].score}) (Runner-up)")
+    
     results = []
     success_count = 0
     
     with tempfile.TemporaryDirectory() as temp_dir:
-        for index, post in enumerate(posts):
+        for index, post in enumerate(posts_to_process):
             try:
                 mirror_url = get_mirror_link(post)
                 if not mirror_url:
                     logging.warning(f"No mirror found for post: {post.title}")
                     continue
+            
 
                 video_file_path = os.path.join(temp_dir, f"video_{index}.mp4")
                 
