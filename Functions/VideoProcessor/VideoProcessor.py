@@ -689,8 +689,14 @@ def main(blob: func.InputStream) -> None:
         srt_blob_name = f"{os.path.splitext(input_blob_name)[0]}.en.srt"
         srt_path = os.path.join(temp_dir, srt_blob_name)
 
-        # Download the SRT file from the srt blob container
-        download_blob(srt_container_client, srt_blob_name, srt_path)
+        try:
+            download_blob(srt_container_client, srt_blob_name, srt_path)
+            logging.info(f"Attempting to download SRT blob: {srt_blob_name}")
+        except Exception as e:
+            logging.error(f"Error downloading SRT blob: {e} creating empty SRT file instead.")
+            # Create an empty SRT file if download fails
+            with open(srt_path, "w", encoding="utf-8") as f:
+                f.write("")
 
         # Read the contents of the SRT file
         srt_contents = ""
