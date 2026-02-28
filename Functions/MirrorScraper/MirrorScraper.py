@@ -336,7 +336,7 @@ def main(MirrorScraperTimer: func.TimerRequest) -> None:
                 
                 # Download the video
                 download_video(mirror_url, video_file_path)
-                # Download the vtt file
+                # Download the vtt file and convert to srt to store in tmp_dir, then upload to blob storage
                 download_srt(mirror_url, srt_file_path)
 
 
@@ -349,7 +349,7 @@ def main(MirrorScraperTimer: func.TimerRequest) -> None:
                 upload_to_blob(inbound_container_client, video_file_path, blob_name)
 
                 # Upload the srt file to the srt container
-                srt_blob_name = f"{sanitized_title}.srt"
+                srt_blob_name = f"{sanitized_title}.en.srt"
                 upload_to_blob(srt_container_client, srt_file_path, srt_blob_name)
 
                 # Upload the txt file to the alreadyprocessed container
