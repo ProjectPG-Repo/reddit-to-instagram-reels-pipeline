@@ -14,6 +14,7 @@ param outboundBlobStorageName string
 param fontBlobStorageName string
 param logoBlobStorageName string
 param cookieBlobStorageName string
+param srtBlobStorageName string
 
 resource rg 'Microsoft.Resources/resourceGroups@2021-04-01' = {
   name: resourceGroupName
@@ -37,5 +38,6 @@ module resources 'modules/resources.bicep' = {
     fontBlobStorageName : fontBlobStorageName
     logoBlobStorageName : logoBlobStorageName
     cookieBlobStorageName : cookieBlobStorageName
+    srtBlobStorageName : srtBlobStorageName
   }
 }
