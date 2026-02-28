@@ -39,7 +39,7 @@
       "value": "cookies"
     },
     "srtBlobStorageName": {
-      "value": "srtBlobs"
+      "value": "srtblobs"
     },
     "appSettings": {
       "value": [
@@ -81,7 +81,7 @@
         },
         {
           "name": "srtBlobStorage",
-          "value": "srtBlobs"
+          "value": "srtblobs"
         },
         {
           "name": "OpenAIModel",
