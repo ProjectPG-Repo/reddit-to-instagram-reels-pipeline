@@ -604,7 +604,7 @@ def resize_and_overlay_video(input_video_path, output_video_path, srt_path, font
             # Set audio
             final_video.audio = video.audio
 
-            final_video = final_video.set_duration(video_duration)
+            final_video = final_video.subclipped(0, video_duration)
 
             # Write final video
             logging.info(f"Writing final video to: {output_video_path}")
