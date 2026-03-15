@@ -45,6 +45,9 @@ logo_container_name = os.getenv('logoBlobStorage')
 captions_container_name = os.getenv('captionsBlobStorage')
 srt_blob_container_name = os.getenv('srtBlobStorage')
 
+# Get the flag for subtitle generation method
+ai_generated_subtitles = os.getenv('aiGeneratedSubtitles', 'false').lower() == 'true'
+
 # Get values to use the Azure Speech Service
 speech_key = os.getenv('AzureSpeechServiceKey')
 speech_service_region = os.getenv('SpeechServiceRegion')
@@ -688,18 +691,38 @@ def main(blob: func.InputStream) -> None:
         logging.info(f"Downloading logo {logo_blob_name} to: {logo_font_path}")
         download_blob(logo_container_client, logo_blob_name, logo_font_path)
 
-        # Create and store SRT file to temp based on the input video name, if it doesn't exist create an empty SRT file to avoid processing errors downstream
+        # Handle SRT file based on aiGeneratedSubtitles flag
         srt_blob_name = f"{os.path.splitext(input_blob_name.removeprefix('inbound/'))[0]}.en.srt"
         srt_path = os.path.join(temp_dir, srt_blob_name)
 
-        try:
-            download_blob(srt_container_client, srt_blob_name, srt_path)
-            logging.info(f"Attempting to download SRT blob: {srt_blob_name}")
-        except Exception as e:
-            logging.error(f"Error downloading SRT blob: {e} creating empty SRT file instead.")
-            # Create an empty SRT file if download fails
-            with open(srt_path, "w", encoding="utf-8") as f:
-                f.write("")
+        if ai_generated_subtitles:
+            # Generate subtitles using Azure Speech Service
+            logging.info(f"Generating subtitles for video: {input_blob_name}")
+            try:
+                transcribe_video_to_srt(input_file_path, speech_key, speech_service_region, srt_path)
+                # Upload the generated SRT to the SRT container for future use
+                with open(srt_path, 'rb') as srt_file:
+                    srt_container_client.upload_blob(
+                        name=srt_blob_name,
+                        data=srt_file,
+                        overwrite=True
+                    )
+                logging.info(f"Generated SRT uploaded to blob: {srt_blob_name}")
+            except Exception as e:
+                logging.error(f"Failed to generate subtitles: {e}")
+                # Create empty SRT file as fallback
+                with open(srt_path, "w", encoding="utf-8") as f:
+                    f.write("")
+        else:
+            # Extract subtitles from blob alongside the video
+            try:
+                download_blob(srt_container_client, srt_blob_name, srt_path)
+                logging.info(f"Downloaded existing SRT blob: {srt_blob_name}")
+            except Exception as e:
+                logging.error(f"Error downloading SRT blob: {e} creating empty SRT file instead.")
+                # Create an empty SRT file if download fails
+                with open(srt_path, "w", encoding="utf-8") as f:
+                    f.write("")
 
         # Read the contents of the SRT file
         srt_contents = ""
