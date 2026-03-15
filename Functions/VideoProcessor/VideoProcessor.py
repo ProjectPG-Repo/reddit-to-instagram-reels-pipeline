@@ -499,6 +499,7 @@ def resize_and_overlay_video(input_video_path, output_video_path, srt_path, font
         with VideoFileClip(input_video_path) as video:
 
             logging.info(f"Original video dimensions: {video.size}")
+            video_duration = video.duration
 
             # Calculate new dimensions for 9:16 aspect ratio
             target_aspect = 9 / 16
@@ -571,6 +572,10 @@ def resize_and_overlay_video(input_video_path, output_video_path, srt_path, font
                     sub.end.seconds +
                     sub.end.milliseconds / 1000.0)
 
+                if start >= video_duration or end > video_duration:
+                    logging.warning(f"Skipping subtitle from {start}s to {end}s as it exceeds video duration {video_duration}s")
+                    continue
+
                 capitalized_text = (sub.text or "").upper().replace(".", "").strip()
                 if not capitalized_text:
                     continue
@@ -598,6 +603,8 @@ def resize_and_overlay_video(input_video_path, output_video_path, srt_path, font
 
             # Set audio
             final_video.audio = video.audio
+
+            final_video = final_video.set_duration(video_duration)
 
             # Write final video
             logging.info(f"Writing final video to: {output_video_path}")
