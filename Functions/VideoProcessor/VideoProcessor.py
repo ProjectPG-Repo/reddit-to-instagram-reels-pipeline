@@ -48,6 +48,9 @@ srt_blob_container_name = os.getenv('srtBlobStorage')
 # Get the flag for subtitle generation method
 ai_generated_subtitles = os.getenv('aiGeneratedSubtitles', 'false').lower() == 'true'
 
+# Get the SRT language for blob naming
+blob_srt_language = os.getenv('blobSRTLanguage', 'en')
+
 # Get values to use the Azure Speech Service
 speech_key = os.getenv('AzureSpeechServiceKey')
 speech_service_region = os.getenv('SpeechServiceRegion')
@@ -692,7 +695,7 @@ def main(blob: func.InputStream) -> None:
         download_blob(logo_container_client, logo_blob_name, logo_font_path)
 
         # Handle SRT file based on aiGeneratedSubtitles flag
-        srt_blob_name = f"{os.path.splitext(input_blob_name.removeprefix('inbound/'))[0]}.en.srt"
+        srt_blob_name = f"{os.path.splitext(input_blob_name.removeprefix('inbound/'))[0]}.{blob_srt_language}.srt"
         srt_path = os.path.join(temp_dir, srt_blob_name)
 
         if ai_generated_subtitles:

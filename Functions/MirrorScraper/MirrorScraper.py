@@ -20,6 +20,9 @@ inbound_container_name = os.getenv('inboundBlobStorage')
 already_processed_container_name = os.getenv('alreadyprocessedBlobStorage')
 srt_blob_container_name = os.getenv('srtBlobStorage')
 
+# Get the SRT language for blob naming
+blob_srt_language = os.getenv('blobSRTLanguage', 'en')
+
 reddit = praw.Reddit(
     client_id=os.getenv('RedditClientId'),
     client_secret=os.getenv('RedditClientSecret'),
@@ -197,14 +200,14 @@ def vtt_to_srt(vtt_text: str) -> str:
 
 def download_srt(url, base_path):
     """
-    Downloads English subtitles as VTT and converts to SRT.
+    Downloads subtitles as VTT and converts to SRT.
 
     base_path should NOT include extension.
     Example:
         /tmp/video_0
     This will generate:
-        /tmp/video_0.en.vtt
-        /tmp/video_0.en.srt
+        /tmp/video_0.{language}.vtt
+        /tmp/video_0.{language}.srt
     """
 
     try:
@@ -217,7 +220,7 @@ def download_srt(url, base_path):
             # Subtitles
             "writesubtitles": True,
             "writeautomaticsub": True,
-            "subtitleslangs": ["en"],
+            "subtitleslangs": [blob_srt_language],
             "subtitlesformat": "vtt",
             "quiet": True,
         }
@@ -226,10 +229,10 @@ def download_srt(url, base_path):
             ydl.download([url])
 
         # Force exact expected filename
-        vtt_path = f"{base_path}.en.vtt"
+        vtt_path = f"{base_path}.{blob_srt_language}.vtt"
 
         if not os.path.exists(vtt_path):
-            logging.info("No English VTT subtitles found.")
+            logging.info(f"No {blob_srt_language} VTT subtitles found.")
             return None
 
         # Convert to SRT
@@ -238,7 +241,7 @@ def download_srt(url, base_path):
 
         srt_text = vtt_to_srt(vtt_text)
 
-        srt_path = f"{base_path}.en.srt"
+        srt_path = f"{base_path}.{blob_srt_language}.srt"
 
         with open(srt_path, "w", encoding="utf-8") as f:
             f.write(srt_text)
@@ -340,7 +343,7 @@ def main(MirrorScraperTimer: func.TimerRequest) -> None:
                 sanitized_title = sanitize_title(post.title)
                 blob_name = f"{sanitized_title}.mp4"
                 already_processed_blob_name =f"{sanitized_title}.txt"
-                srt_blob_name = f"{sanitized_title}.en.srt"
+                srt_blob_name = f"{sanitized_title}.{blob_srt_language}.srt"
 
                 # Upload the video to Azure Blob Storage
                 upload_to_blob(inbound_container_client, video_file_path, blob_name)

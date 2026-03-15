@@ -104,6 +104,10 @@
           "value": "false"
         },
         {
+          "name": "blobSRTLanguage",
+          "value": "en"
+        },
+        {
           "name": "redditPollingInterval",
           "value": "2"
         }
