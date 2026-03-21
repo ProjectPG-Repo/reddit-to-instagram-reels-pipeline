@@ -285,6 +285,10 @@ def sanitize_title(title):
     Returns:
         str: Sanitized title
     """
+    # Remove newlines and carriage returns
+    title = title.replace('\n', ' ').replace('\r', ' ')
+    # Replace multiple spaces with single space
+    title = re.sub(r'\s+', ' ', title)
     # Remove invalid filename characters
     invalid_chars = '<>:"/\\|?*'
     for char in invalid_chars:
