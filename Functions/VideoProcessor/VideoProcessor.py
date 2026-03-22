@@ -43,6 +43,13 @@ outbound_container_name = os.getenv('outboundBlobStorage')
 font_container_name = os.getenv('fontBlobStorage')
 logo_container_name = os.getenv('logoBlobStorage')
 captions_container_name = os.getenv('captionsBlobStorage')
+srt_blob_container_name = os.getenv('srtBlobStorage')
+
+# Get the flag for subtitle generation method
+ai_generated_subtitles = os.getenv('aiGeneratedSubtitles', 'false').lower() == 'true'
+
+# Get the SRT language for blob naming
+blob_srt_language = os.getenv('blobSRTLanguage', 'en')
 
 # Get values to use the Azure Speech Service
 speech_key = os.getenv('AzureSpeechServiceKey')
@@ -498,6 +505,7 @@ def resize_and_overlay_video(input_video_path, output_video_path, srt_path, font
         with VideoFileClip(input_video_path) as video:
 
             logging.info(f"Original video dimensions: {video.size}")
+            video_duration = video.duration
 
             # Calculate new dimensions for 9:16 aspect ratio
             target_aspect = 9 / 16
@@ -570,6 +578,10 @@ def resize_and_overlay_video(input_video_path, output_video_path, srt_path, font
                     sub.end.seconds +
                     sub.end.milliseconds / 1000.0)
 
+                if start >= video_duration or end > video_duration:
+                    logging.warning(f"Skipping subtitle from {start}s to {end}s as it exceeds video duration {video_duration}s")
+                    continue
+
                 capitalized_text = (sub.text or "").upper().replace(".", "").strip()
                 if not capitalized_text:
                     continue
@@ -597,6 +609,8 @@ def resize_and_overlay_video(input_video_path, output_video_path, srt_path, font
 
             # Set audio
             final_video.audio = video.audio
+
+            final_video = final_video.subclipped(0, video_duration)
 
             # Write final video
             logging.info(f"Writing final video to: {output_video_path}")
@@ -641,6 +655,7 @@ def main(blob: func.InputStream) -> None:
         font_container_client = get_container_client(blob_service_client, font_container_name)
         logo_container_client = get_container_client(blob_service_client, logo_container_name)
         captions_container_client = get_container_client(blob_service_client, captions_container_name)
+        srt_container_client = get_container_client(blob_service_client, srt_blob_container_name)
 
         # Get the name of the uploaded blob
         input_blob_name = blob.name
@@ -651,7 +666,7 @@ def main(blob: func.InputStream) -> None:
         # Define paths for input and output files + SRT file
         input_file_path = os.path.join(temp_dir, input_blob_name)
         output_file_path = os.path.join(temp_dir, f'processed_{input_blob_name}')
-        output_srt_path = os.path.join(temp_dir, f"subtitles_{os.path.splitext(input_blob_name)[0]}.srt")
+        #output_srt_path = os.path.join(temp_dir, f"subtitles_{os.path.splitext(input_blob_name)[0]}.srt")
         font_path = os.path.join(temp_dir, font_blob_name)
         emoji_font_path = os.path.join(temp_dir, emoji_font_blob_name)
         logo_font_path = os.path.join(temp_dir, logo_blob_name)
@@ -659,7 +674,6 @@ def main(blob: func.InputStream) -> None:
         # Ensure the directories exist
         os.makedirs(os.path.dirname(input_file_path), exist_ok=True)
         os.makedirs(os.path.dirname(output_file_path), exist_ok=True)
-        os.makedirs(os.path.dirname(output_srt_path), exist_ok=True)
         os.makedirs(os.path.dirname(font_path), exist_ok=True)
         os.makedirs(os.path.dirname(emoji_font_path), exist_ok=True)
         os.makedirs(os.path.dirname(logo_font_path), exist_ok=True)
@@ -680,17 +694,46 @@ def main(blob: func.InputStream) -> None:
         logging.info(f"Downloading logo {logo_blob_name} to: {logo_font_path}")
         download_blob(logo_container_client, logo_blob_name, logo_font_path)
 
-        # Create and store SRT file to temp
-        logging.info(f"Starting transcription to create SRT file: {output_srt_path}")
-        transcribe_video_to_srt(input_file_path, speech_key, speech_service_region, output_srt_path)
+        # Handle SRT file based on aiGeneratedSubtitles flag
+        srt_blob_name = f"{os.path.splitext(input_blob_name.removeprefix('inbound/'))[0]}.{blob_srt_language}.srt"
+        srt_path = os.path.join(temp_dir, srt_blob_name)
+
+        if ai_generated_subtitles:
+            # Generate subtitles using Azure Speech Service
+            logging.info(f"Generating subtitles for video: {input_blob_name}")
+            try:
+                transcribe_video_to_srt(input_file_path, speech_key, speech_service_region, srt_path)
+                # Upload the generated SRT to the SRT container for future use
+                with open(srt_path, 'rb') as srt_file:
+                    srt_container_client.upload_blob(
+                        name=srt_blob_name,
+                        data=srt_file,
+                        overwrite=True
+                    )
+                logging.info(f"Generated SRT uploaded to blob: {srt_blob_name}")
+            except Exception as e:
+                logging.error(f"Failed to generate subtitles: {e}")
+                # Create empty SRT file as fallback
+                with open(srt_path, "w", encoding="utf-8") as f:
+                    f.write("")
+        else:
+            # Extract subtitles from blob alongside the video
+            try:
+                download_blob(srt_container_client, srt_blob_name, srt_path)
+                logging.info(f"Downloaded existing SRT blob: {srt_blob_name}")
+            except Exception as e:
+                logging.error(f"Error downloading SRT blob: {e} creating empty SRT file instead.")
+                # Create an empty SRT file if download fails
+                with open(srt_path, "w", encoding="utf-8") as f:
+                    f.write("")
 
         # Read the contents of the SRT file
         srt_contents = ""
-        if os.path.exists(output_srt_path):
-            with open(output_srt_path, 'r', encoding='utf-8') as srt_file:
+        if os.path.exists(srt_path):
+            with open(srt_path, 'r', encoding='utf-8') as srt_file:
                 srt_contents = srt_file.read()
         else:
-            logging.error(f"Failed to locate SRT file at: {output_srt_path}")
+            logging.error(f"Failed to locate SRT file at: {srt_path}")
             return
 
         # Generate an on-screen caption to act as a visual hook
@@ -705,7 +748,7 @@ def main(blob: func.InputStream) -> None:
         # Process video
         logging.info(f"Processing video: {onscreen_title}")
         processed_video_path = resize_and_overlay_video(
-            input_file_path, output_file_path, output_srt_path, font_path, emoji_font_path, 
+            input_file_path, output_file_path, srt_path, font_path, emoji_font_path, 
             font_size, text_color, logo_font_path, generated_onscreen_caption
         )
 
