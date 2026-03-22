@@ -38,6 +38,9 @@
     "cookieBlobStorageName": {
       "value": "cookies"
     },
+    "srtBlobStorageName": {
+      "value": "srtblobs"
+    },
     "appSettings": {
       "value": [
         {
@@ -77,6 +80,10 @@
           "value": "cookies"
         },
         {
+          "name": "srtBlobStorage",
+          "value": "srtblobs"
+        },
+        {
           "name": "OpenAIModel",
           "value": "gpt-35-turbo"
         },
@@ -91,6 +98,14 @@
         {
           "name": "defaultHashtags",
           "value": "#LivestreamFail #StreamerDrama #EpicFails #GamingFails #TwitchMoments #ViralClips #StreamerFails #InternetDrama"
+        },
+        {
+          "name": "aiGeneratedSubtitles",
+          "value": "false"
+        },
+        {
+          "name": "blobSRTLanguage",
+          "value": "en"
         },
         {
           "name": "redditPollingInterval",

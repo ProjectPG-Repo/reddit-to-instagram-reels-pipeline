@@ -18,6 +18,10 @@ os.environ["TMPDIR"] = TEMP_DIR
 storage_connection_string = os.getenv('AzureWebJobsStorage')
 inbound_container_name = os.getenv('inboundBlobStorage')
 already_processed_container_name = os.getenv('alreadyprocessedBlobStorage')
+srt_blob_container_name = os.getenv('srtBlobStorage')
+
+# Get the SRT language for blob naming
+blob_srt_language = os.getenv('blobSRTLanguage', 'en')
 
 reddit = praw.Reddit(
     client_id=os.getenv('RedditClientId'),
@@ -55,7 +59,7 @@ def find_video_posts(subreddit, desired_video_count, container_client):
                         duration = post.media['reddit_video'].get('duration', 0)
                         height = post.media['reddit_video'].get('height', 0)
                         width = post.media['reddit_video'].get('width', 0)
-                        if (width, height) not in [(1280, 720), (1920, 1080)]:
+                        if (width, height) not in [(854, 480), (1280, 720), (1920, 1080)]:
                             logging.info(f"Skipping post: {post.title} (Resolution: {width}x{height} is not 720p or 1080p)")
                             continue
                         if duration > 90:
@@ -153,6 +157,103 @@ def download_video(url, output_path):
         if os.path.exists(temp_audio):
             os.remove(temp_audio)
 
+def vtt_to_srt(vtt_text: str) -> str:
+    vtt_text = vtt_text.replace("\r\n", "\n").replace("\r", "\n")
+    lines = vtt_text.split("\n")
+
+    out = []
+    cue_index = 1
+    cue_lines = []
+    in_cue = False
+
+    def flush():
+        nonlocal cue_index, cue_lines
+        if cue_lines:
+            out.append(str(cue_index))
+            out.extend(cue_lines)
+            out.append("")
+            cue_index += 1
+            cue_lines = []
+
+    for line in lines:
+        s = line.strip()
+
+        # Skip header and notes
+        if s == "WEBVTT" or s.startswith("NOTE"):
+            continue
+
+        if re.match(r"^\d\d:\d\d:\d\d\.\d\d\d\s-->\s\d\d:\d\d:\d\d\.\d\d\d", s):
+            flush()
+            in_cue = True
+            cue_lines.append(s.replace(".", ","))
+            continue
+
+        if in_cue:
+            if s == "":
+                flush()
+                in_cue = False
+            else:
+                cue_lines.append(line)
+
+    flush()
+    return "\n".join(out).strip() + "\n"
+
+def download_srt(url, base_path):
+    """
+    Downloads subtitles as VTT and converts to SRT.
+
+    base_path should NOT include extension.
+    Example:
+        /tmp/video_0
+    This will generate:
+        /tmp/video_0.{language}.vtt
+        /tmp/video_0.{language}.srt
+    """
+
+    try:
+        logging.info(f"Starting subtitle download from URL: {url}")
+
+        ydl_opts = {
+            "skip_download": True,
+            "outtmpl": base_path + ".%(ext)s",
+
+            # Subtitles
+            "writesubtitles": True,
+            "writeautomaticsub": True,
+            "subtitleslangs": [blob_srt_language],
+            "subtitlesformat": "vtt",
+            "quiet": True,
+        }
+
+        with YoutubeDL(ydl_opts) as ydl:
+            ydl.download([url])
+
+        # Force exact expected filename
+        vtt_path = f"{base_path}.{blob_srt_language}.vtt"
+
+        if not os.path.exists(vtt_path):
+            logging.info(f"No {blob_srt_language} VTT subtitles found.")
+            return None
+
+        # Convert to SRT
+        with open(vtt_path, "r", encoding="utf-8", errors="ignore") as f:
+            vtt_text = f.read()
+
+        srt_text = vtt_to_srt(vtt_text)
+
+        srt_path = f"{base_path}.{blob_srt_language}.srt"
+
+        with open(srt_path, "w", encoding="utf-8") as f:
+            f.write(srt_text)
+
+        logging.info(f"Subtitles converted: {vtt_path} -> {srt_path}")
+
+        return srt_path
+
+    except Exception as e:
+        logging.error(f"SRT generation failed: {str(e)}", exc_info=True)
+        return None
+
 def initialize_blob_service(connection_string):
     """Initialize the Blob Service Client."""
     if not connection_string:
@@ -184,6 +285,10 @@ def sanitize_title(title):
     Returns:
         str: Sanitized title
     """
+    # Remove newlines and carriage returns
+    title = title.replace('\n', ' ').replace('\r', ' ')
+    # Replace multiple spaces with single space
+    title = re.sub(r'\s+', ' ', title)
     # Remove invalid filename characters
     invalid_chars = '<>:"/\\|?*'
     for char in invalid_chars:
@@ -199,6 +304,7 @@ def main(MirrorScraperTimer: func.TimerRequest) -> None:
 
     inbound_container_client = get_container_client(blob_service_client, inbound_container_name)
     already_processed_container_client = get_container_client(blob_service_client, already_processed_container_name)
+    srt_container_client = get_container_client(blob_service_client, srt_blob_container_name)
     
     # Return just the most popular video in the last x hours
     posts = find_video_posts(subreddit, desired_video_count=5, container_client=already_processed_container_client)
@@ -228,21 +334,35 @@ def main(MirrorScraperTimer: func.TimerRequest) -> None:
             
 
                 video_file_path = os.path.join(temp_dir, f"video_{index}.mp4")
+                subtitle_base_path = os.path.join(temp_dir, f"video_{index}")
+
                 
                 # Download the video
                 download_video(mirror_url, video_file_path)
+                # Download the vtt file and convert to srt to store in tmp_dir, then upload to blob storage
+                srt_file_path = download_srt(mirror_url, subtitle_base_path)
+
 
                 # Use the title of the post as the blob name
                 sanitized_title = sanitize_title(post.title)
                 blob_name = f"{sanitized_title}.mp4"
                 already_processed_blob_name =f"{sanitized_title}.txt"
+                srt_blob_name = f"{sanitized_title}.{blob_srt_language}.srt"
 
                 # Upload the video to Azure Blob Storage
                 upload_to_blob(inbound_container_client, video_file_path, blob_name)
 
+
                 # Upload the txt file to the alreadyprocessed container
+                logging.info(f"Marking post as processed with blob: {already_processed_blob_name}")
                 already_processed_blob_client = already_processed_container_client.get_blob_client(already_processed_blob_name)
                 already_processed_blob_client.upload_blob(b"", overwrite=True)
+
+                # Upload the srt file to the srt container
+                if srt_file_path:
+                    upload_to_blob(srt_container_client, srt_file_path, srt_blob_name)
+                else:
+                    logging.warning("Skipping SRT upload — no subtitles found.")
                 
                 success_count += 1
                 results.append({

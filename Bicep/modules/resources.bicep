@@ -11,6 +11,7 @@ param outboundBlobStorageName string
 param fontBlobStorageName string
 param logoBlobStorageName string
 param cookieBlobStorageName string
+param srtBlobStorageName string
 
 var storageAccountName = 'projpg${uniqueString(resourceGroup().id)}'
 var appInsightsName = '${functionAppName}-ai'
@@ -133,6 +134,14 @@ resource cookieContainer 'Microsoft.Storage/storageAccounts/blobServices/contain
   }
 }
 
+resource srtContainer 'Microsoft.Storage/storageAccounts/blobServices/containers@2021-04-01' = {
+  parent: blobService  // Set the Blob Service as the parent
+  name: srtBlobStorageName  // Just specify the container name
+  properties: {
+    publicAccess: 'None'  // Optional: Control public access (None, Blob, or Container)
+  }
+}
+
 // Define the lifecycle management policy
 resource storageLifecyclePolicy 'Microsoft.Storage/storageAccounts/managementPolicies@2021-04-01' = {
   name: 'default'
@@ -180,6 +189,28 @@ resource storageLifecyclePolicy 'Microsoft.Storage/storageAccounts/managementPol
               ]
               prefixMatch: [
                 '${alreadyProcessedBlobStorageName}/'  // Match the blobs in the already processed container
+              ]
+            }
+          }
+        }
+        {
+          enabled: true
+          name: 'DeleteBlobsOlderThan72HoursSrt'
+          type: 'Lifecycle'
+          definition: {
+            actions: {
+              baseBlob: {
+                delete: {
+                  daysAfterModificationGreaterThan: 3
+                }
+              }
+            }
+            filters: {
+              blobTypes: [
+                'blockBlob'
+              ]
+              prefixMatch: [
+                '${srtBlobStorageName}/'  // Match the blobs in the srt container
               ]
             }
           }
