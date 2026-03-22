@@ -44,16 +44,6 @@
     "reelContainerTrackingStorageName": {
       "value": "reel-container-tracking"
     },
-    "keyReferences": {
-      "value": [
-        {
-          "name": "InstagramAccessToken"
-        },
-        {
-          "name": "InstagramAccountId"
-        }
-      ]
-    },
     "appSettings": {
       "value": [
         {
