@@ -12,6 +12,7 @@ param fontBlobStorageName string
 param logoBlobStorageName string
 param cookieBlobStorageName string
 param srtBlobStorageName string
+param reelContainerTrackingStorageName string
 
 var storageAccountName = 'projpg${uniqueString(resourceGroup().id)}'
 var appInsightsName = '${functionAppName}-ai'
@@ -139,6 +140,15 @@ resource srtContainer 'Microsoft.Storage/storageAccounts/blobServices/containers
   name: srtBlobStorageName  // Just specify the container name
   properties: {
     publicAccess: 'None'  // Optional: Control public access (None, Blob, or Container)
+  }
+}
+
+// Blob Container 'reel-container-tracking' — for idempotency tracking
+resource reelContainerTrackingStore 'Microsoft.Storage/storageAccounts/blobServices/containers@2021-04-01' = {
+  parent: blobService  // Set the Blob Service as the parent
+  name: reelContainerTrackingStorageName  // Tracking store for Instagram reel upload idempotency
+  properties: {
+    publicAccess: 'None'  // Private — for internal tracking only
   }
 }
 

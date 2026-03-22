@@ -41,6 +41,9 @@
     "srtBlobStorageName": {
       "value": "srtblobs"
     },
+    "reelContainerTrackingStorageName": {
+      "value": "reel-container-tracking"
+    },
     "keyReferences": {
       "value": [
         {
