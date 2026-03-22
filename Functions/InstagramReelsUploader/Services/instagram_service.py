@@ -4,9 +4,9 @@ import time
 import requests
 from typing import Iterator
 
-from Models.reel_upload_config import ReelUploadConfig
-from Services.blob_service import BlobService
-from Services.retry import with_retry
+from ..Models.reel_upload_config import ReelUploadConfig
+from .blob_service import BlobService
+from .retry import with_retry
 
 
 GRAPH_API_BASE = os.getenv("InstagramGraphApiBase", "https://graph.facebook.com/v21.0")

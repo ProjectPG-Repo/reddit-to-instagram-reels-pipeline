@@ -2,9 +2,9 @@ import logging
 import os
 from urllib.parse import quote
 
-from Services.blob_service import BlobService
-from Services.instagram_service import InstagramService
-from Models.reel_upload_config import ReelUploadConfig
+from .blob_service import BlobService
+from .instagram_service import InstagramService
+from ..Models.reel_upload_config import ReelUploadConfig
 
 
 class UploaderService:

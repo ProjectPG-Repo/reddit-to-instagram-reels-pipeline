@@ -2,7 +2,7 @@ import logging
 import os
 import azure.functions as func
 
-from Services.uploader_service import UploaderService
+from .Services.uploader_service import UploaderService
 
 
 def main(blob: func.InputStream):
