@@ -1,9 +1,10 @@
 import functools
 import logging
+import os
 import time
 from typing import Callable, Tuple, Type
 
-BACKOFF_BASE = 2
+BACKOFF_BASE = int(os.getenv("InstagramBackoffBase", "2"))
 
 
 def with_retry(

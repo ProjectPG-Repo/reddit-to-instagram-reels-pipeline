@@ -14,7 +14,6 @@ MAX_CAPTION_LENGTH = int(os.getenv("InstagramMaxCaptionLength", "2200"))
 MAX_WAIT_TIME = int(os.getenv("InstagramMaxWaitTime", "600"))  # seconds
 POLL_INTERVAL = int(os.getenv("InstagramPollInterval", "10"))  # seconds
 MAX_RETRIES = int(os.getenv("InstagramMaxRetries", "3"))
-BACKOFF_BASE = int(os.getenv("InstagramBackoffBase", "2"))
 MAX_NETWORK_RETRIES = int(os.getenv("InstagramMaxNetworkRetries", "5"))
 
 _ALREADY_PUBLISHED_MSG = "Reel already published (skipped duplicate upload)."
