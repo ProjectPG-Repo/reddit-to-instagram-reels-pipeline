@@ -10,6 +10,7 @@ class RedditPost:
     score: int
     over_18: bool
     media: Optional[dict] = None
+    praw_post: Optional[object] = None  # PRAW submission object
 
 
 @dataclass

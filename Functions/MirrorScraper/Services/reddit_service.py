@@ -64,7 +64,8 @@ class RedditService:
                 reddit_url=post.permalink,
                 score=post.score,
                 over_18=post.over_18,
-                media=getattr(post, 'media', None)
+                media=getattr(post, 'media', None),
+                praw_post=post
             )
 
             video_posts.append(reddit_post)
@@ -87,8 +88,8 @@ class RedditService:
             Mirror link if found, None otherwise
         """
         try:
-            # Get the actual PRAW submission object
-            submission = self.reddit.submission(url=post.reddit_url)
+            # Use the stored PRAW post object
+            submission = post.praw_post
             submission.comments.replace_more(limit=0)  # Load all top-level comments
 
             for comment in submission.comments:
