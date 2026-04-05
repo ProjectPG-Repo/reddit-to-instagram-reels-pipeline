@@ -41,6 +41,9 @@
     "srtBlobStorageName": {
       "value": "srtblobs"
     },
+    "reelContainerTrackingStorageName": {
+      "value": "reel-container-tracking"
+    },
     "appSettings": {
       "value": [
         {
@@ -110,6 +113,46 @@
         {
           "name": "redditPollingInterval",
           "value": "2"
+        },
+        {
+          "name": "VideoContainerName",
+          "value": "outbound"
+        },
+        {
+          "name": "SupportedVideoExtensions",
+          "value": ".mp4,.mov,.avi,.mkv"
+        },
+        {
+          "name": "InstagramGraphApiBase",
+          "value": "https://graph.facebook.com/v21.0"
+        },
+        {
+          "name": "InstagramMaxCaptionLength",
+          "value": "2200"
+        },
+        {
+          "name": "InstagramMaxWaitTime",
+          "value": "600"
+        },
+        {
+          "name": "InstagramPollInterval",
+          "value": "10"
+        },
+        {
+          "name": "InstagramMaxRetries",
+          "value": "3"
+        },
+        {
+          "name": "InstagramBackoffBase",
+          "value": "2"
+        },
+        {
+          "name": "InstagramMaxNetworkRetries",
+          "value": "5"
+        },
+        {
+          "name": "ReelContainerTrackingStore",
+          "value": "reel-container-tracking"
         }
       ]
     }
