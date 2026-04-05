@@ -18,9 +18,8 @@ class RedditService:
         subreddit_name = os.getenv('RedditSubreddit', 'livestreamfail')
         self.subreddit = self.reddit.subreddit(subreddit_name)
         
-        # Parse allowed resolutions from environment variable (comma-separated widthxheight pairs)
-        allowed_resolutions_str = os.getenv('AllowedVideoResolutions', '854x480,1280x720,1920x1080')
-        self.allowed_resolutions = self._parse_resolutions(allowed_resolutions_str)
+        # Only accept 16:9 aspect ratio Reddit videos
+        self.allowed_aspect_ratio = (16, 9)
 
     def find_video_posts(self, desired_video_count: int, processed_blobs: List[str]) -> List[RedditPost]:
         """
@@ -111,8 +110,8 @@ class RedditService:
                 height = post.media['reddit_video'].get('height', 0)
                 width = post.media['reddit_video'].get('width', 0)
 
-                if (width, height) not in self.allowed_resolutions:
-                    logging.info(f"Skipping post: {post.title} (Resolution: {width}x{height} not in allowed resolutions)")
+                if not self._is_allowed_aspect_ratio(width, height):
+                    logging.info(f"Skipping post: {post.title} (Resolution: {width}x{height} not 16:9)")
                     return False
 
                 if duration > 90:
@@ -125,6 +124,15 @@ class RedditService:
             return False
 
         return False
+
+    def _is_allowed_aspect_ratio(self, width: int, height: int) -> bool:
+        """Return True if the video is approximately 16:9."""
+        if width <= 0 or height <= 0:
+            return False
+
+        target_ratio = self.allowed_aspect_ratio[0] / self.allowed_aspect_ratio[1]
+        actual_ratio = width / height
+        return abs(actual_ratio - target_ratio) <= 0.02
 
     def _sanitize_title(self, title: str) -> str:
         """
@@ -145,26 +153,3 @@ class RedditService:
         for char in invalid_chars:
             title = title.replace(char, '')
         return title.strip()
-
-    def _parse_resolutions(self, resolutions_str: str) -> List[tuple]:
-        """
-        Parse comma-separated resolution strings into list of (width, height) tuples.
-        
-        Args:
-            resolutions_str: Comma-separated resolutions like "854x480,1280x720,1920x1080"
-            
-        Returns:
-            List of (width, height) tuples
-        """
-        resolutions = []
-        for res in resolutions_str.split(','):
-            res = res.strip()
-            if 'x' in res:
-                try:
-                    width, height = map(int, res.split('x'))
-                    resolutions.append((width, height))
-                except ValueError:
-                    logging.warning(f"Invalid resolution format: {res}, skipping")
-            else:
-                logging.warning(f"Invalid resolution format: {res}, expected format like '1280x720'")
-        return resolutions if resolutions else [(854, 480), (1280, 720), (1920, 1080)]
