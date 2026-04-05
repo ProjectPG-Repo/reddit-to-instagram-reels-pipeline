@@ -10,16 +10,27 @@ from ..Models.video_processing_config import RedditPost
 
 class RedditService:
     def __init__(self):
-        self.reddit = praw.Reddit(
-            client_id=os.getenv('RedditClientId'),
-            client_secret=os.getenv('RedditClientSecret'),
-            user_agent=os.getenv('RedditUser')
+        self.reddit_client_id = os.getenv('RedditClientId')
+        self.reddit_client_secret = os.getenv('RedditClientSecret')
+        self.reddit_user_agent = os.getenv('RedditUser')
+        self.subreddit_name = os.getenv('RedditSubreddit', 'livestreamfail')
+        self.hot_limit = int(os.getenv('RedditQueryLimit', '20'))
+        self.min_score = int(os.getenv('RedditMinScore', '400'))
+        self.allowed_link_platforms = self._parse_comma_separated_values(
+            os.getenv('RedditAllowedLinkPlatforms', 'twitch.tv,youtube.com,kick.com,v.redd.it')
         )
-        subreddit_name = os.getenv('RedditSubreddit', 'livestreamfail')
-        self.subreddit = self.reddit.subreddit(subreddit_name)
-        
-        # Only accept 16:9 aspect ratio Reddit videos
-        self.allowed_aspect_ratio = (16, 9)
+        self.max_video_duration_seconds = int(os.getenv('RedditMaxVideoDurationSeconds', '90'))
+        self.allowed_aspect_ratio = self._parse_aspect_ratio(os.getenv('AllowedVideoAspectRatio', '16x9'))
+        self.aspect_ratio_tolerance = float(os.getenv('RedditAspectRatioTolerance', '0.02'))
+
+        self._validate_config()
+
+        self.reddit = praw.Reddit(
+            client_id=self.reddit_client_id,
+            client_secret=self.reddit_client_secret,
+            user_agent=self.reddit_user_agent
+        )
+        self.subreddit = self.reddit.subreddit(self.subreddit_name)
 
     def find_video_posts(self, desired_video_count: int, processed_blobs: List[str]) -> List[RedditPost]:
         """
@@ -34,13 +45,13 @@ class RedditService:
         """
         video_posts = []
 
-        for post in self.subreddit.hot(limit=20):
+        for post in self.subreddit.hot(limit=self.hot_limit):
             # Skip NSFW or low-upvote posts
-            if post.over_18 or post.score < 400:
+            if post.over_18 or post.score < self.min_score:
                 continue
 
             # Only accept livestream platform links
-            if not any(platform in post.url for platform in ["twitch.tv", "youtube.com", "kick.com", "v.redd.it"]):
+            if not any(platform in post.url for platform in self.allowed_link_platforms):
                 continue
 
             # Check duration and resolution for v.redd.it videos
@@ -111,11 +122,11 @@ class RedditService:
                 width = post.media['reddit_video'].get('width', 0)
 
                 if not self._is_allowed_aspect_ratio(width, height):
-                    logging.info(f"Skipping post: {post.title} (Resolution: {width}x{height} not 16:9)")
+                    logging.info(f"Skipping post: {post.title} (Resolution: {width}x{height} not {self.allowed_aspect_ratio[0]}:{self.allowed_aspect_ratio[1]})")
                     return False
 
-                if duration > 90:
-                    logging.info(f"Skipping post: {post.title} (Duration: {duration}s exceeds 90 seconds)")
+                if duration > self.max_video_duration_seconds:
+                    logging.info(f"Skipping post: {post.title} (Duration: {duration}s exceeds {self.max_video_duration_seconds} seconds)")
                     return False
 
                 return True
@@ -132,7 +143,26 @@ class RedditService:
 
         target_ratio = self.allowed_aspect_ratio[0] / self.allowed_aspect_ratio[1]
         actual_ratio = width / height
-        return abs(actual_ratio - target_ratio) <= 0.02
+        return abs(actual_ratio - target_ratio) <= self.aspect_ratio_tolerance
+
+    def _validate_config(self) -> None:
+        required_values = [
+            ('RedditClientId', self.reddit_client_id),
+            ('RedditClientSecret', self.reddit_client_secret),
+            ('RedditUser', self.reddit_user_agent)
+        ]
+        missing = [name for name, value in required_values if not value]
+        if missing:
+            raise ValueError(f"Missing required Reddit environment variables: {', '.join(missing)}")
+
+    def _parse_aspect_ratio(self, aspect_ratio_str: str) -> tuple:
+        if 'x' not in aspect_ratio_str:
+            raise ValueError(f"Invalid aspect ratio format: {aspect_ratio_str}. Expected '16x9'.")
+        width, height = aspect_ratio_str.split('x')
+        return int(width), int(height)
+
+    def _parse_comma_separated_values(self, value: str) -> List[str]:
+        return [item.strip() for item in value.split(',') if item.strip()]
 
     def _sanitize_title(self, title: str) -> str:
         """

@@ -27,6 +27,8 @@ class MirrorScraperService:
         self.processed_container = os.getenv('alreadyprocessedBlobStorage')
         self.srt_container = os.getenv('srtBlobStorage')
         self.srt_language = os.getenv('blobSRTLanguage', 'en')
+        self.desired_video_count = int(os.getenv('RedditDesiredVideoCount', '5'))
+        self.max_processing_videos = int(os.getenv('RedditMaxProcessingVideos', '2'))
 
         # Validate required environment variables
         self._validate_config()
@@ -55,13 +57,13 @@ class MirrorScraperService:
         processed_blobs = self.blob_service.get_processed_blobs(self.processed_container)
 
         # Find new video posts
-        posts = self.reddit_service.find_video_posts(desired_video_count=5, processed_blobs=processed_blobs)
+        posts = self.reddit_service.find_video_posts(desired_video_count=self.desired_video_count, processed_blobs=processed_blobs)
         if not posts:
             logging.warning("No video posts found.")
             return []
 
-        # Only process the top 2 videos to avoid timeout
-        posts_to_process = posts[:2]
+        # Only process the top videos to avoid timeout
+        posts_to_process = posts[:self.max_processing_videos]
 
         # Log which posts are being selected
         if len(posts_to_process) > 0:
