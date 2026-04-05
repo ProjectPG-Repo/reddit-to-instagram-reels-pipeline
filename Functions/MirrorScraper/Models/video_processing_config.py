@@ -6,6 +6,7 @@ from typing import Optional
 class RedditPost:
     title: str
     url: str
+    reddit_url: str
     score: int
     over_18: bool
     media: Optional[dict] = None

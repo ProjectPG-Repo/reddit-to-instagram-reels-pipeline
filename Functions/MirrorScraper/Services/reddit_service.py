@@ -61,6 +61,7 @@ class RedditService:
             reddit_post = RedditPost(
                 title=post.title,
                 url=post.url,
+                reddit_url=post.permalink,
                 score=post.score,
                 over_18=post.over_18,
                 media=getattr(post, 'media', None)
@@ -87,7 +88,7 @@ class RedditService:
         """
         try:
             # Get the actual PRAW submission object
-            submission = self.reddit.submission(url=post.url)
+            submission = self.reddit.submission(url=post.reddit_url)
             submission.comments.replace_more(limit=0)  # Load all top-level comments
 
             for comment in submission.comments:
