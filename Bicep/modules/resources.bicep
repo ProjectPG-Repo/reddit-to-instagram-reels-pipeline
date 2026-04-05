@@ -269,6 +269,28 @@ resource storageLifecyclePolicy 'Microsoft.Storage/storageAccounts/managementPol
             }
           }
         }
+                {
+          enabled: true
+          name: 'DeleteBlobsOlderThan72HoursSrt'
+          type: 'Lifecycle'
+          definition: {
+            actions: {
+              baseBlob: {
+                delete: {
+                  daysAfterModificationGreaterThan: 3
+                }
+              }
+            }
+            filters: {
+              blobTypes: [
+                'blockBlob'
+              ]
+              prefixMatch: [
+                '${reelContainerTrackingStorageName}/'  // Match the blobs in the reel tracking container
+              ]
+            }
+          }
+        }
       ]
     }
   }
