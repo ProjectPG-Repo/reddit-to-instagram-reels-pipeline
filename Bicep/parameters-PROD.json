@@ -106,6 +106,31 @@
           "name": "VideoTargetAspectRatio",
           "value": "9:16"
         },
+                {
+          "name": "DefaultSubtitleFontSize",
+          "value": "48"
+        },
+        {
+          "name": "DefaultCaptionFontSize",
+          "value": "100"
+        },
+        {
+          "name": "LogoHeight",
+          "value": "280"
+        },
+        {
+          "name": "FFMpegPreset",
+          "value": "ultrafast"
+        },
+        {
+          "name": "VideoOutputBitrate",
+          "value": "1000k"
+        },
+
+
+
+
+
         {
           "name": "LogoBlobName",
           "value": "trans-logo.png"
