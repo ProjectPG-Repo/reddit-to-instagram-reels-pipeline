@@ -146,9 +146,22 @@
           "name": "SubtitleWidthPadding",
           "value": "80"
         },
-
-
-
+        {
+          "name": "CaptionBaseImageHeight",
+          "value": "380"
+        },
+        {
+          "name": "SubtitleBaseImageHeight",
+          "value": "180"
+        },
+        {
+          "name": "CaptionLineSpacing",
+          "value": "5"
+        },
+        {
+          "name": "EmojiScaleFactor",
+          "value": "0.85"
+        },
         {
           "name": "LogoBlobName",
           "value": "trans-logo.png"
