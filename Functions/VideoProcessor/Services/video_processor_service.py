@@ -34,9 +34,7 @@ class VideoProcessorService:
         self.subtitle_service = SubtitleService(self.config)
 
     def run(self, blob: InputStream) -> None:
-        inbound_client = None
         try:
-            inbound_client = self.blob_service.get_container_client(self.config.inbound_container_name)
             outbound_client = self.blob_service.get_container_client(self.config.outbound_container_name)
             font_client = self.blob_service.get_container_client(self.config.font_container_name)
             logo_client = self.blob_service.get_container_client(self.config.logo_container_name)
