@@ -107,10 +107,6 @@
           "value": "2024-05-01-preview"
         },
         {
-          "name": "SupportedVideoExtensions",
-          "value": ".mp4,.mov,.avi,.mkv"
-        },
-        {
           "name": "VideoTargetAspectRatio",
           "value": "9:16"
         },
