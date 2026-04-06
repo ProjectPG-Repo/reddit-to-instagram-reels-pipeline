@@ -94,13 +94,17 @@
           "name": "OpenAIAPIVersion",
           "value": "2024-05-01-preview"
         },
-      {
+        {
           "name": "FontBlobName",
           "value": "Roobert-Bold.otf"
         },
         {
           "name": "EmojiFontBlobName",
           "value": "seguiemj.ttf"
+        },
+        {
+          "name": "VideoTargetAspectRatio",
+          "value": "9:16"
         },
         {
           "name": "LogoBlobName",
