@@ -152,14 +152,22 @@ class VideoProcessorService:
             return None
 
         def render_subtitle_image(text: str, video_size, font_path: str, emoji_font_path: str, initial_font_size: int, caption_color, is_caption: bool = False):
+            if not (text or "").strip():
+                height = 380 if is_caption else 120
+                return np.array(Image.new("RGBA", (video_size[0], height), (0, 0, 0, 0)))
+
             max_width = video_size[0] - 100 if is_caption else video_size[0] - 80
             font_size_inner = initial_font_size
             emoji_scale_factor = 0.85
             base_img_height = 380 if is_caption else 180
             line_spacing = 5
+            emoji_chars = {char for char in text if char in emoji.EMOJI_DATA}
 
-            def get_char_metrics(draw, char, font):
-                bbox = draw.textbbox((0, 0), char, font=font)
+            dummy_img = Image.new("RGBA", (1, 1), (255, 255, 255, 0))
+            dummy_draw = ImageDraw.Draw(dummy_img)
+
+            def get_char_metrics(char, font):
+                bbox = dummy_draw.textbbox((0, 0), char, font=font)
                 width = bbox[2] - bbox[0]
                 height = bbox[3] - bbox[1]
                 ascent, descent = font.getmetrics()
@@ -168,7 +176,6 @@ class VideoProcessorService:
             while True:
                 font = ImageFont.truetype(font_path, font_size_inner)
                 emoji_font = ImageFont.truetype(emoji_font_path, int(font_size_inner * emoji_scale_factor))
-                draw = ImageDraw.Draw(Image.new("RGBA", (1, 1), (255, 255, 255, 0)))
 
                 lines = []
                 current_line = ""
@@ -182,9 +189,8 @@ class VideoProcessorService:
                     line_descent = 0
 
                     for char in test_line:
-                        is_emoji = char in emoji.EMOJI_DATA
-                        char_font = emoji_font if is_emoji else font
-                        width, _, ascent, descent = get_char_metrics(draw, char, char_font)
+                        char_font = emoji_font if char in emoji_chars else font
+                        width, _, ascent, descent = get_char_metrics(char, char_font)
                         test_line_width += width
                         line_ascent = max(line_ascent, ascent)
                         line_descent = max(line_descent, descent)
@@ -199,9 +205,8 @@ class VideoProcessorService:
                         max_line_ascent = 0
                         max_line_descent = 0
                         for char in word:
-                            is_emoji = char in emoji.EMOJI_DATA
-                            char_font = emoji_font if is_emoji else font
-                            _, _, ascent, descent = get_char_metrics(draw, char, char_font)
+                            char_font = emoji_font if char in emoji_chars else font
+                            _, _, ascent, descent = get_char_metrics(char, char_font)
                             max_line_ascent = max(max_line_ascent, ascent)
                             max_line_descent = max(max_line_descent, descent)
 
@@ -223,18 +228,17 @@ class VideoProcessorService:
 
             for line_text, line_ascent, line_descent in lines:
                 line_width = sum(
-                    get_char_metrics(draw, char, ImageFont.truetype(emoji_font_path, int(font_size_inner * emoji_scale_factor)) if char in emoji.EMOJI_DATA else ImageFont.truetype(font_path, font_size_inner))[0]
+                    get_char_metrics(char, emoji_font if char in emoji_chars else font)[0]
                     for char in line_text
                 )
                 x_offset = (video_size[0] - line_width) // 2
                 baseline_y = y_offset + line_ascent
 
                 for char in line_text:
-                    is_emoji = char in emoji.EMOJI_DATA
-                    char_font = ImageFont.truetype(emoji_font_path, int(font_size_inner * emoji_scale_factor)) if is_emoji else ImageFont.truetype(font_path, font_size_inner)
-                    char_width, _, char_ascent, _ = get_char_metrics(draw, char, char_font)
+                    char_font = emoji_font if char in emoji_chars else font
+                    char_width, _, char_ascent, _ = get_char_metrics(char, char_font)
 
-                    if is_emoji:
+                    if char in emoji_chars:
                         emoji_y_offset = int(font_size_inner * 0.1)
                         y_pos = baseline_y - char_ascent - emoji_y_offset
                         draw.text((int(x_offset), int(y_pos)), char, font=char_font, fill=caption_color, embedded_color=True)
@@ -253,39 +257,38 @@ class VideoProcessorService:
             with tempfile.NamedTemporaryFile(suffix='.mp4', delete=False, dir=self.temp_dir) as temp_audio:
                 temp_audio_path = temp_audio.name
 
-            ImageFont.truetype(font_path, font_size)
             subtitles = pysrt.open(srt_path)
 
-            with VideoFileClip(input_video_path) as video:
-                logging.info("Original video dimensions: %s", video.size)
-                video_duration = video.duration
+            with VideoFileClip(input_video_path) as video_metadata:
+                original_width, original_height = video_metadata.size
+                video_duration = video_metadata.duration
 
-                target_aspect = 9 / 16
-                original_aspect = video.size[0] / video.size[1]
+            logging.info("Original video dimensions: %s x %s", original_width, original_height)
 
-                if original_aspect > target_aspect:
-                    new_width = video.size[0]
-                    new_height = int(new_width / target_aspect)
-                else:
-                    new_height = video.size[1]
-                    new_width = int(new_height * target_aspect)
+            target_aspect = 9 / 16
+            if original_width / original_height > target_aspect:
+                new_width = original_width
+                new_height = int(new_width / target_aspect)
+            else:
+                new_height = original_height
+                new_width = int(new_height * target_aspect)
 
-                new_width = new_width if new_width % 2 == 0 else new_width + 1
-                new_height = new_height if new_height % 2 == 0 else new_height + 1
+            new_width = new_width if new_width % 2 == 0 else new_width + 1
+            new_height = new_height if new_height % 2 == 0 else new_height + 1
 
-                resize_effect = Resize(new_size=(min(video.size[0], new_width), min(video.size[1], new_height)))
-                resized_video = video.with_effects([resize_effect])
+            resized_width = min(original_width, new_width)
+            resized_height = min(original_height, new_height)
+            x_offset = (new_width - resized_width) // 2
+            y_offset = (new_height - resized_height) // 2
 
-                background = ColorClip(size=(new_width, new_height), color=(100, 65, 165), duration=video.duration)
-                x_offset = (new_width - resized_video.size[0]) // 2
-                y_offset = (new_height - resized_video.size[1]) // 2
+            caption_font_size = caption_font_size or 100
+            generated_caption = self.openai_service.remove_zero_width_emojis(generated_caption)
+            generated_caption = generated_caption.replace('\uFE0F', '')
+            caption_margin_from_top = int(y_offset * 0.45)
+            caption_y_position = caption_margin_from_top
 
-                caption_font_size = caption_font_size or 100
-                generated_caption = self.openai_service.remove_zero_width_emojis(generated_caption)
-                generated_caption = generated_caption.replace('\uFE0F', '')
-                caption_margin_from_top = int(y_offset * 0.45)
-                caption_y_position = caption_margin_from_top
-
+            caption_clip = None
+            if generated_caption.strip():
                 caption_image = render_subtitle_image(
                     generated_caption,
                     (new_width, 400),
@@ -295,63 +298,70 @@ class VideoProcessorService:
                     caption_color,
                     is_caption=True,
                 )
-                caption_clip = ImageClip(caption_image, duration=video.duration).with_position(("center", caption_y_position))
+                caption_clip = ImageClip(caption_image, duration=video_duration).with_position(("center", caption_y_position))
 
-                subtitle_clips = []
-                overlay_image_clip = (
-                    ImageClip(logo_path, duration=video.duration)
-                    .resized(height=280)
-                    .with_position(("right", "bottom"))
+            subtitle_clips = []
+            for sub in subtitles:
+                start = (
+                    sub.start.hours * 3600 +
+                    sub.start.minutes * 60 +
+                    sub.start.seconds +
+                    sub.start.milliseconds / 1000.0
+                )
+                end = (
+                    sub.end.hours * 3600 +
+                    sub.end.minutes * 60 +
+                    sub.end.seconds +
+                    sub.end.milliseconds / 1000.0
                 )
 
-                for sub in subtitles:
-                    start = (
-                        sub.start.hours * 3600 +
-                        sub.start.minutes * 60 +
-                        sub.start.seconds +
-                        sub.start.milliseconds / 1000.0
-                    )
-                    end = (
-                        sub.end.hours * 3600 +
-                        sub.end.minutes * 60 +
-                        sub.end.seconds +
-                        sub.end.milliseconds / 1000.0
-                    )
+                if start >= video_duration or end > video_duration:
+                    logging.warning("Skipping subtitle from %s to %s as it exceeds video duration %s", start, end, video_duration)
+                    continue
 
-                    if start >= video_duration or end > video_duration:
-                        logging.warning("Skipping subtitle from %s to %s as it exceeds video duration %s", start, end, video_duration)
-                        continue
+                capitalized_text = (sub.text or "").upper().replace(".", "").strip()
+                if not capitalized_text:
+                    continue
 
-                    capitalized_text = (sub.text or "").upper().replace(".", "").strip()
-                    if not capitalized_text:
-                        continue
+                text_image = render_subtitle_image(
+                    capitalized_text,
+                    (new_width, 120),
+                    font_path,
+                    emoji_font_path,
+                    font_size,
+                    self.config.subtitle_color,
+                )
 
-                    text_image = render_subtitle_image(
-                        capitalized_text,
-                        (new_width, 120),
-                        font_path,
-                        emoji_font_path,
-                        font_size,
-                        self.config.subtitle_color,
-                    )
+                subtitle_y_position = y_offset + resized_height
+                text_clip = (
+                    ImageClip(text_image)
+                    .with_start(start)
+                    .with_end(end)
+                    .with_position(("center", subtitle_y_position))
+                )
+                subtitle_clips.append(text_clip)
 
-                    subtitle_y_position = y_offset + resized_video.size[1]
-                    text_clip = (
-                        ImageClip(text_image)
-                        .with_start(start)
-                        .with_end(end)
-                        .with_position(("center", subtitle_y_position))
-                    )
-                    subtitle_clips.append(text_clip)
+            overlay_image_clip = (
+                ImageClip(logo_path, duration=video_duration)
+                .resized(height=280)
+                .with_position(("right", "bottom"))
+            )
 
-                final_video = CompositeVideoClip([
+            with VideoFileClip(input_video_path) as video:
+                resize_effect = Resize(new_size=(resized_width, resized_height))
+                resized_video = video.with_effects([resize_effect])
+                background = ColorClip(size=(new_width, new_height), color=(100, 65, 165), duration=video_duration)
+
+                clips = [
                     background,
                     resized_video.with_position((x_offset, y_offset)),
-                    caption_clip,
-                    *subtitle_clips,
                     overlay_image_clip,
-                ])
+                    *subtitle_clips,
+                ]
+                if caption_clip is not None:
+                    clips.insert(2, caption_clip)
 
+                final_video = CompositeVideoClip(clips)
                 final_video.audio = video.audio
                 final_video = final_video.subclipped(0, video_duration)
 
@@ -361,8 +371,8 @@ class VideoProcessorService:
                     remove_temp=True,
                     audio_codec="aac",
                     audio=True,
-                    threads=0,
-                    preset="veryfast",
+                    threads=os.cpu_count() or 8,
+                    preset="ultrafast",
                     bitrate="1000k",
                     ffmpeg_params=["-pix_fmt", "yuv420p", "-b:a", "96k"],
                     temp_audiofile=temp_audio_path,
