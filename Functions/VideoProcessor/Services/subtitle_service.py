@@ -3,7 +3,7 @@ import os
 import re
 import time
 from datetime import timedelta
-from moviepy.editor import VideoFileClip
+from moviepy import VideoFileClip
 from azure.cognitiveservices.speech import AudioConfig, ResultReason, SpeechConfig, SpeechRecognizer
 
 
