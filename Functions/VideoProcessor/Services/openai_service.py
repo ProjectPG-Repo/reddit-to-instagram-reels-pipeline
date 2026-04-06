@@ -2,7 +2,7 @@ import logging
 import os
 import re
 import emoji
-import regexn
+import regex
 from openai import AzureOpenAI
 from ..Models.video_processing_config import VideoProcessorConfig
 
@@ -32,7 +32,7 @@ class OpenAIService:
 
     @staticmethod
     def remove_zero_width_emojis(text: str) -> str:
-        return "".join(cluster for cluster in regexn.compile(r"\X", re.UNICODE).findall(text) if "\u200D" not in cluster)
+        return "".join(cluster for cluster in regex.compile(r"\X", re.UNICODE).findall(text) if "\u200D" not in cluster)
 
     def generate_emojis(self, video_title: str, srt_contents: str) -> str:
         try:
