@@ -33,6 +33,18 @@ class OpenAIService:
     def remove_zero_width_emojis(text: str) -> str:
         return "".join(cluster for cluster in regex.compile(r"\X", re.UNICODE).findall(text) if "\u200D" not in cluster)
 
+    def _is_content_filter_error(self, exc: Exception) -> bool:
+        message = str(exc).lower()
+        return any(
+            term in message
+            for term in [
+                "content_filter",
+                "responsibleaipolicyviolation",
+                "content management policy",
+                "prompt triggering azure openai",
+            ]
+        )
+
     def generate_emojis(self, video_title: str, srt_contents: str) -> str:
         try:
             sanitized_title = self.sanitize_txt_openai(video_title)
@@ -68,6 +80,8 @@ class OpenAIService:
             return completion.choices[0].message.content.strip()
         except Exception as exc:
             logging.error("OpenAI emoji generation failed: %s", exc)
+            if self._is_content_filter_error(exc):
+                logging.info("Emoji generation triggered content filtering; falling back to no emojis.")
             return ""
 
     def generate_caption(self, video_title: str, srt_contents: str) -> str:
