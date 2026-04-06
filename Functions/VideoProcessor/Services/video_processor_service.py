@@ -44,8 +44,9 @@ class VideoProcessorService:
             srt_client = self.blob_service.get_container_client(self.config.srt_blob_container_name)
 
             input_blob_name = blob.name
-            if not input_blob_name.lower().endswith('.mp4'):
-                logging.info("Skipping non-MP4 file: %s", input_blob_name)
+            file_extension = os.path.splitext(input_blob_name)[1].lower()
+            if file_extension not in self.config.supported_video_extensions:
+                logging.info("Skipping unsupported video file type: %s", input_blob_name)
                 return
 
             input_path_parts = input_blob_name.split('/')
@@ -150,11 +151,11 @@ class VideoProcessorService:
                 height = 380 if is_caption else 120
                 return np.array(Image.new("RGBA", (video_size[0], height), (0, 0, 0, 0)))
 
-            max_width = video_size[0] - 100 if is_caption else video_size[0] - 80
+            max_width = video_size[0] - (self.config.caption_width_padding if is_caption else self.config.subtitle_width_padding)
             font_size_inner = initial_font_size
-            emoji_scale_factor = 0.85
-            base_img_height = 380 if is_caption else 180
-            line_spacing = 5
+            emoji_scale_factor = self.config.emoji_scale_factor
+            base_img_height = self.config.caption_base_image_height if is_caption else self.config.subtitle_base_image_height
+            line_spacing = self.config.line_spacing
             emoji_chars = {char for char in text if char in emoji.EMOJI_DATA}
 
             dummy_img = Image.new("RGBA", (1, 1), (255, 255, 255, 0))
@@ -259,7 +260,7 @@ class VideoProcessorService:
 
             logging.info("Original video dimensions: %s x %s", original_width, original_height)
 
-            target_aspect = 9 / 16
+            target_aspect = self.config.video_target_aspect_ratio
             if original_width / original_height > target_aspect:
                 new_width = original_width
                 new_height = int(new_width / target_aspect)
@@ -275,10 +276,10 @@ class VideoProcessorService:
             x_offset = (new_width - resized_width) // 2
             y_offset = (new_height - resized_height) // 2
 
-            caption_font_size = caption_font_size or 100
+            caption_font_size = caption_font_size or self.config.caption_font_size
             generated_caption = self.openai_service.remove_zero_width_emojis(generated_caption)
             generated_caption = generated_caption.replace('\uFE0F', '')
-            caption_margin_from_top = int(y_offset * 0.45)
+            caption_margin_from_top = int(y_offset * self.config.caption_margin_ratio)
             caption_y_position = caption_margin_from_top
 
             caption_clip = None
@@ -337,7 +338,7 @@ class VideoProcessorService:
 
             overlay_image_clip = (
                 ImageClip(logo_path, duration=video_duration)
-                .resized(height=280)
+                .resized(height=self.config.logo_height)
                 .with_position(("right", "bottom"))
             )
 
@@ -363,12 +364,12 @@ class VideoProcessorService:
                 final_video.write_videofile(
                     output_video_path,
                     remove_temp=True,
-                    audio_codec="aac",
+                    audio_codec=self.config.audio_codec,
                     audio=True,
                     threads=os.cpu_count() or 8,
-                    preset="ultrafast",
-                    bitrate="1000k",
-                    ffmpeg_params=["-pix_fmt", "yuv420p", "-b:a", "96k"],
+                    preset=self.config.ffmpeg_preset,
+                    bitrate=self.config.video_bitrate,
+                    ffmpeg_params=["-pix_fmt", "yuv420p", "-b:a", self.config.audio_bitrate],
                     temp_audiofile=temp_audio_path,
                 )
 

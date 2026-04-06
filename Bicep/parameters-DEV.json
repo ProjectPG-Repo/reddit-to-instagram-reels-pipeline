@@ -87,12 +87,88 @@
           "value": "srtblobs"
         },
         {
+          "name": "FontBlobName",
+          "value": "Roobert-Bold.otf"
+        },
+        {
+          "name": "EmojiFontBlobName",
+          "value": "seguiemj.ttf"
+        },
+        {
+          "name": "LogoBlobName",
+          "value": "trans-logo.png"
+        },
+        {
           "name": "OpenAIModel",
           "value": "gpt-35-turbo"
         },
         {
           "name": "OpenAIAPIVersion",
           "value": "2024-05-01-preview"
+        },
+        {
+          "name": "SupportedVideoExtensions",
+          "value": ".mp4,.mov,.avi,.mkv"
+        },
+        {
+          "name": "VideoTargetAspectRatio",
+          "value": "9:16"
+        },
+        {
+          "name": "DefaultSubtitleFontSize",
+          "value": "48"
+        },
+        {
+          "name": "DefaultCaptionFontSize",
+          "value": "100"
+        },
+        {
+          "name": "LogoHeight",
+          "value": "280"
+        },
+        {
+          "name": "FFMpegPreset",
+          "value": "ultrafast"
+        },
+        {
+          "name": "VideoOutputBitrate",
+          "value": "1000k"
+        },
+        {
+          "name": "AudioCodec",
+          "value": "aac"
+        },
+        {
+          "name": "AudioOutputBitrate",
+          "value": "96k"
+        },
+        {
+          "name": "CaptionMarginRatio",
+          "value": "0.45"
+        },
+        {
+          "name": "CaptionWidthPadding",
+          "value": "100"
+        },
+        {
+          "name": "SubtitleWidthPadding",
+          "value": "80"
+        },
+        {
+          "name": "CaptionBaseImageHeight",
+          "value": "380"
+        },
+        {
+          "name": "SubtitleBaseImageHeight",
+          "value": "180"
+        },
+        {
+          "name": "CaptionLineSpacing",
+          "value": "5"
+        },
+        {
+          "name": "EmojiScaleFactor",
+          "value": "0.85"
         },
         {
           "name": "logoBlobStorage",
