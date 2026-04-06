@@ -119,6 +119,46 @@
           "value": "outbound"
         },
         {
+          "name": "RedditSubreddit",
+          "value": "livestreamfail"
+        },
+        {
+          "name": "RedditQueryLimit",
+          "value": "20"
+        },
+        {
+          "name": "RedditMinScore",
+          "value": "400"
+        },
+        {
+          "name": "RedditDesiredVideoCount",
+          "value": "5"
+        },
+        {
+          "name": "RedditMaxProcessingVideos",
+          "value": "2"
+        },
+        {
+          "name": "RedditMaxVideoDurationSeconds",
+          "value": "90"
+        },
+        {
+          "name": "AllowedVideoAspectRatio",
+          "value": "16x9"
+        },
+        {
+          "name": "RedditAspectRatioTolerance",
+          "value": "0.02"
+        },
+        {
+          "name": "RedditAllowedLinkPlatforms",
+          "value": "twitch.tv,youtube.com,kick.com,v.redd.it"
+        },
+        {
+          "name": "MirrorScraperTimerSchedule",
+          "value": "0 */30 * * * *"
+        },
+        {
           "name": "SupportedVideoExtensions",
           "value": ".mp4,.mov,.avi,.mkv"
         },

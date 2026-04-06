@@ -304,7 +304,6 @@ resource appServicePlan 'Microsoft.Web/serverfarms@2021-02-01' = {
   sku: {
     tier: 'Dynamic'
     name: 'Y1'
-    capacity: 1 // Specify capacity if needed; can be omitted for Dynamic
   }
   kind: 'Linux' // This defines the app service plan as Linux
   properties: {
