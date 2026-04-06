@@ -285,10 +285,6 @@
         {
           "name": "CaptionGenerationPrompt",
           "value": "You have been given a title for an Instagram reel based on livestream clips. You have also been given the subtitle text for it. Please create a caption and hashtags using full context. Do not include emojis. Keep it short and within Instagram caption limits."
-        },
-        {
-          "name": "SensitiveTerms",
-          "value": "[\"\\\\bsex\\\\b\",\"\\\\bsexual\\\\b\",\"\\\\sexy\\\\b\",\"\\\\*\\\\*\\\\*\\\\*\",\"f\\\\*\\\\*\\\\*\",\"\\\\bshit\\\\b\",\"\\\\bwtf\\\\b\"]"
         }
       ]
     }

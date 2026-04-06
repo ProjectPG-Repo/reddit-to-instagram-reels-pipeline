@@ -285,10 +285,6 @@
         {
           "name": "CaptionGenerationPrompt",
           "value": "You have been given a title for an Instagram reel based on livestream clips. You have also been given the subtitle text for it. Please create a caption and hashtags using full context. Do not include emojis. Keep it short and within Instagram caption limits."
-        },
-        {
-          "name": "SensitiveTerms",
-          "value": "[\"\\\\bfuck\\\\b\",\"\\\\bf+u+c+k+\\\\b\",\"\\\\bfucking\\\\b\",\"\\\\bfucked\\\\b\",\"\\\\bshit\\\\b\",\"\\\\bshitting\\\\b\",\"\\\\bbullshit\\\\b\",\"\\\\bass\\\\b\",\"\\\\basshole\\\\b\",\"\\\\basshat\\\\b\",\"\\\\bbitch\\\\b\",\"\\\\bbitches\\\\b\",\"\\\\bcunt\\\\b\",\"\\\\bdick\\\\b\",\"\\\\bprick\\\\b\",\"\\\\bcock\\\\b\",\"\\\\bpussy\\\\b\",\"\\\\btwat\\\\b\",\"\\\\bwanker\\\\b\",\"\\\\bdamn\\\\b\",\"\\\\bbastard\\\\b\",\"\\\\bdouchebag\\\\b\",\"\\\\bsex\\\\b\",\"\\\\bsexual\\\\b\",\"\\\\bsexy\\\\b\",\"\\\\bporn\\\\b\",\"\\\\bpornography\\\\b\",\"\\\\bnude\\\\b\",\"\\\\bnudes\\\\b\",\"\\\\bnaked\\\\b\",\"\\\\bboobs\\\\b\",\"\\\\btits\\\\b\",\"\\\\bvagina\\\\b\",\"\\\\bpenis\\\\b\",\"\\\\banal\\\\b\",\"\\\\bblowjob\\\\b\",\"\\\\bhandjob\\\\b\",\"\\\\bhooker\\\\b\",\"\\\\bprostitute\\\\b\",\"f\\\\*+\",\"s\\\\*+\",\"b\\\\*+ch\",\"c\\\\*+t\",\"\\\\bnigger\\\\b\",\"\\\\bnigga\\\\b\",\"\\\\bfaggot\\\\b\",\"\\\\bfag\\\\b\",\"\\\\bspic\\\\b\",\"\\\\bchink\\\\b\",\"\\\\bkike\\\\b\",\"\\\\bgook\\\\b\",\"\\\\bwetback\\\\b\",\"\\\\bretard\\\\b\",\"\\\\bretarded\\\\b\",\"\\\\bkill\\\\s+(yourself|urself|himself|herself)\\\\b\",\"\\\\bsuicide\\\\b\",\"\\\\bself-harm\\\\b\",\"\\\\bcutting\\\\s+myself\\\\b\",\"\\\\bshoot\\\\s+you\\\\b\",\"\\\\bstab\\\\s+you\\\\b\",\"\\\\bkill\\\\s+you\\\\b\",\"\\\\bbomb\\\\b\",\"\\\\bterrorist\\\\b\",\"\\\\bterrorism\\\\b\",\"\\\\bwtf\\\\b\",\"\\\\bstfu\\\\b\",\"\\\\bgtfo\\\\b\",\"\\\\bpos\\\\b\",\"\\\\*{4,}\"]"
         }
       ]
     }

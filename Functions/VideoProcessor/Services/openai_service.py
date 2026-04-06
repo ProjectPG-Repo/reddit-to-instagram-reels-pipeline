@@ -18,8 +18,15 @@ class OpenAIService:
 
     @staticmethod
     def sanitize_txt_openai(text: str) -> str:
-        sensitive_terms_str = os.getenv('SensitiveTerms', '["\\\\bfuck\\\\b","\\\\bf+u+c+k+\\\\b","\\\\bfucking\\\\b","\\\\bfucked\\\\b","\\\\bshit\\\\b","\\\\bshitting\\\\b","\\\\bbullshit\\\\b","\\\\bass\\\\b","\\\\basshole\\\\b","\\\\basshat\\\\b","\\\\bbitch\\\\b","\\\\bbitches\\\\b","\\\\bcunt\\\\b","\\\\bdick\\\\b","\\\\bprick\\\\b","\\\\bcock\\\\b","\\\\bpussy\\\\b","\\\\btwat\\\\b","\\\\bwanker\\\\b","\\\\bdamn\\\\b","\\\\bbastard\\\\b","\\\\bdouchebag\\\\b","\\\\bsex\\\\b","\\\\bsexual\\\\b","\\\\bsexy\\\\b","\\\\bporn\\\\b","\\\\bpornography\\\\b","\\\\bnude\\\\b","\\\\bnudes\\\\b","\\\\bnaked\\\\b","\\\\bboobs\\\\b","\\\\btits\\\\b","\\\\bvagina\\\\b","\\\\bpenis\\\\b","\\\\banal\\\\b","\\\\bblowjob\\\\b","\\\\bhandjob\\\\b","\\\\bhooker\\\\b","\\\\bprostitute\\\\b","f\\\\*+","s\\\\*+","b\\\\*+ch","c\\\\*+t","\\\\bnigger\\\\b","\\\\bnigga\\\\b","\\\\bfaggot\\\\b","\\\\bfag\\\\b","\\\\bspic\\\\b","\\\\bchink\\\\b","\\\\bkike\\\\b","\\\\bgook\\\\b","\\\\bwetback\\\\b","\\\\bretard\\\\b","\\\\bretarded\\\\b","\\\\bkill\\\\s+(yourself|urself|himself|herself)\\\\b","\\\\bsuicide\\\\b","\\\\bself-harm\\\\b","\\\\bcutting\\\\s+myself\\\\b","\\\\bshoot\\\\s+you\\\\b","\\\\bstab\\\\s+you\\\\b","\\\\bkill\\\\s+you\\\\b","\\\\bbomb\\\\b","\\\\bterrorist\\\\b","\\\\bterrorism\\\\b","\\\\bwtf\\\\b","\\\\bstfu\\\\b","\\\\bgtfo\\\\b","\\\\bpos\\\\b","\\\\*{4,}"]')
-        sensitive_terms = json.loads(sensitive_terms_str)
+        sensitive_terms = [
+            r"\bsex\b",
+            r"\bsexual\b",
+            r"\sexy\b",
+            r"\*\*\*\*",
+            r"f\*\*\*",
+            r"\bshit\b",
+            r"\bwtf\b",
+        ]
         combined_pattern = "|".join(sensitive_terms)
         return re.sub(combined_pattern, "[redacted]", text, flags=re.IGNORECASE)
 
@@ -75,7 +82,7 @@ class OpenAIService:
             if self._is_content_filter_error(exc):
                 logging.info("Emoji generation triggered content filtering; falling back to no emojis.")
             return ""
-
+        
     def generate_caption(self, video_title: str, srt_contents: str) -> str:
         try:
             sanitized_title = self.sanitize_txt_openai(video_title)
