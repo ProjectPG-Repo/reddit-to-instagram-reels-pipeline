@@ -128,12 +128,6 @@ class VideoProcessorService:
             except Exception:
                 pass
 
-            if inbound_client is not None:
-                try:
-                    self.blob_service.delete_blob(inbound_client, blob.name)
-                except Exception as exc:
-                    logging.error("Failed to delete inbound blob: %s", exc)
-
     def resize_and_overlay_video(
         self,
         input_video_path: str,
