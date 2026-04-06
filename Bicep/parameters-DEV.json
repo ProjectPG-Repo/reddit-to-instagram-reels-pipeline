@@ -87,24 +87,20 @@
           "value": "srtblobs"
         },
         {
-          "name": "FontBlobName",
-          "value": "Roobert-Bold.otf"
-        },
-        {
-          "name": "EmojiFontBlobName",
-          "value": "seguiemj.ttf"
-        },
-        {
-          "name": "LogoBlobName",
-          "value": "trans-logo.png"
-        },
-        {
           "name": "OpenAIModel",
           "value": "gpt-35-turbo"
         },
         {
           "name": "OpenAIAPIVersion",
           "value": "2024-05-01-preview"
+        },
+        {
+          "name": "FontBlobName",
+          "value": "Roobert-Bold.otf"
+        },
+        {
+          "name": "EmojiFontBlobName",
+          "value": "seguiemj.ttf"
         },
         {
           "name": "VideoTargetAspectRatio",
@@ -166,6 +162,10 @@
           "name": "EmojiScaleFactor",
           "value": "0.85"
         },
+        {
+          "name": "LogoBlobName",
+          "value": "trans-logo.png"
+        },    
         {
           "name": "logoBlobStorage",
           "value": "logo"
