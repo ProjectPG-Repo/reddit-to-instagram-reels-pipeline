@@ -326,7 +326,7 @@ class VideoProcessorService:
                     if not capitalized_text:
                         continue
 
-                        text_image = render_subtitle_image(
+                    text_image = render_subtitle_image(
                         capitalized_text,
                         (new_width, 120),
                         font_path,
