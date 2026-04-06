@@ -24,7 +24,8 @@ class VideoProcessorConfig:
     emoji_font_blob_name: str = "seguiemj.ttf"
     logo_blob_name: str = "trans-logo.png"
     font_size: int = 48
-    text_color: Tuple[int, int, int] = (255, 235, 59)
+    caption_color: Tuple[int, int, int] = (255, 255, 255)
+    subtitle_color: Tuple[int, int, int] = (255, 235, 59)
 
     @classmethod
     def from_env(cls) -> "VideoProcessorConfig":

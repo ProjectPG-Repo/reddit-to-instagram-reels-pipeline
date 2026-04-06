@@ -1,7 +1,6 @@
 import logging
 import os
 import re
-import emoji
 import regex
 from openai import AzureOpenAI
 from ..Models.video_processing_config import VideoProcessorConfig

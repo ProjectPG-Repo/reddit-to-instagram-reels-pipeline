@@ -105,7 +105,7 @@ class VideoProcessorService:
                 font_path,
                 emoji_font_path,
                 self.config.font_size,
-                self.config.text_color,
+                self.config.caption_color,
                 logo_path,
                 generated_onscreen_caption,
             )
@@ -142,7 +142,7 @@ class VideoProcessorService:
         font_path: str,
         emoji_font_path: str,
         font_size: int,
-        text_color,
+        caption_color,
         logo_path: str,
         generated_caption: str = "",
         caption_font_size: Optional[int] = None,
@@ -151,7 +151,7 @@ class VideoProcessorService:
             logging.error("Subtitle file not found: %s", srt_path)
             return None
 
-        def render_subtitle_image(text: str, video_size, font_path: str, emoji_font_path: str, initial_font_size: int, text_color, is_caption: bool = False):
+        def render_subtitle_image(text: str, video_size, font_path: str, emoji_font_path: str, initial_font_size: int, caption_color, is_caption: bool = False):
             max_width = video_size[0] - 100 if is_caption else video_size[0] - 80
             font_size_inner = initial_font_size
             emoji_scale_factor = 0.85
@@ -237,10 +237,10 @@ class VideoProcessorService:
                     if is_emoji:
                         emoji_y_offset = int(font_size_inner * 0.1)
                         y_pos = baseline_y - char_ascent - emoji_y_offset
-                        draw.text((int(x_offset), int(y_pos)), char, font=char_font, fill=text_color, embedded_color=True)
+                        draw.text((int(x_offset), int(y_pos)), char, font=char_font, fill=caption_color, embedded_color=True)
                     else:
                         y_pos = baseline_y - char_ascent
-                        draw.text((int(x_offset), int(y_pos)), char, font=char_font, fill=text_color)
+                        draw.text((int(x_offset), int(y_pos)), char, font=char_font, fill=caption_color)
 
                     x_offset += char_width
 
@@ -292,7 +292,7 @@ class VideoProcessorService:
                     font_path,
                     emoji_font_path,
                     caption_font_size,
-                    text_color,
+                    caption_color,
                     is_caption=True,
                 )
                 caption_clip = ImageClip(caption_image, duration=video.duration).with_position(("center", caption_y_position))
@@ -326,13 +326,13 @@ class VideoProcessorService:
                     if not capitalized_text:
                         continue
 
-                    text_image = render_subtitle_image(
+                        text_image = render_subtitle_image(
                         capitalized_text,
                         (new_width, 120),
                         font_path,
                         emoji_font_path,
                         font_size,
-                        text_color,
+                        self.config.subtitle_color,
                     )
 
                     subtitle_y_position = y_offset + resized_video.size[1]
