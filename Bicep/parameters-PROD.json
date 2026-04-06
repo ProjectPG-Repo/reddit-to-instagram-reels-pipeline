@@ -126,8 +126,26 @@
           "name": "VideoOutputBitrate",
           "value": "1000k"
         },
-
-
+        {
+          "name": "AudioCodec",
+          "value": "aac"
+        },
+        {
+          "name": "AudioOutputBitrate",
+          "value": "96k"
+        },
+        {
+          "name": "CaptionMarginRatio",
+          "value": "0.45"
+        },
+        {
+          "name": "CaptionWidthPadding",
+          "value": "100"
+        },
+        {
+          "name": "SubtitleWidthPadding",
+          "value": "80"
+        },
 
 
 
