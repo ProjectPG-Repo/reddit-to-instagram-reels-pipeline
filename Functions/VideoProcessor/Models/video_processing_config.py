@@ -1,5 +1,5 @@
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Tuple
 
 
@@ -26,6 +26,7 @@ class VideoProcessorConfig:
     font_size: int = 48
     caption_color: Tuple[int, int, int] = (255, 255, 255)
     subtitle_color: Tuple[int, int, int] = (255, 235, 59)
+    default_reel_background_color: Tuple[int, int, int] = field(default_factory=lambda: tuple(map(int, os.getenv("DefaultReelBackgroundColor", "100,65,165").split(','))))
 
     @classmethod
     def from_env(cls) -> "VideoProcessorConfig":

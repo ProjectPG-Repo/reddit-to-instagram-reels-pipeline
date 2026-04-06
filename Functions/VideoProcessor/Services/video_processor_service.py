@@ -344,7 +344,7 @@ class VideoProcessorService:
             with VideoFileClip(input_video_path) as video:
                 resize_effect = Resize(new_size=(resized_width, resized_height))
                 resized_video = video.with_effects([resize_effect])
-                background = ColorClip(size=(new_width, new_height), color=(100, 65, 165), duration=video_duration)
+                background = ColorClip(size=(new_width, new_height), color=self.config.default_reel_background_color, duration=video_duration)
 
                 clips = [
                     background,

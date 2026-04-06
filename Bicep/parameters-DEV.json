@@ -193,6 +193,10 @@
         {
           "name": "ReelContainerTrackingStore",
           "value": "reel-container-tracking"
+        },
+        {
+          "name": "DefaultReelBackgroundColor",
+          "value": "100,65,165"
         }
       ]
     }
