@@ -94,6 +94,18 @@
           "name": "OpenAIAPIVersion",
           "value": "2024-05-01-preview"
         },
+      {
+          "name": "FontBlobName",
+          "value": "Roobert-Bold.otf"
+        },
+        {
+          "name": "EmojiFontBlobName",
+          "value": "seguiemj.ttf"
+        },
+        {
+          "name": "LogoBlobName",
+          "value": "trans-logo.png"
+        },    
         {
           "name": "logoBlobStorage",
           "value": "logo"
