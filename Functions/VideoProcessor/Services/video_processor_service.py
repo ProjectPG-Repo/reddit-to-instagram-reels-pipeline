@@ -105,7 +105,7 @@ class VideoProcessorService:
                 font_path,
                 emoji_font_path,
                 self.config.font_size,
-                self.config.caption_color,
+                self.config.default_caption_color,
                 logo_path,
                 generated_onscreen_caption,
             )
@@ -323,7 +323,7 @@ class VideoProcessorService:
                     font_path,
                     emoji_font_path,
                     font_size,
-                    self.config.subtitle_color,
+                    self.config.default_subtitle_color,
                 )
 
                 subtitle_y_position = y_offset + resized_height

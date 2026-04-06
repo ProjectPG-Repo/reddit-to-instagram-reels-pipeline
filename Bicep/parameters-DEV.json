@@ -197,6 +197,14 @@
         {
           "name": "DefaultReelBackgroundColor",
           "value": "100,65,165"
+        },
+        {
+          "name": "DefaultCaptionColor",
+          "value": "255,255,255"
+        },
+        {
+          "name": "DefaultSubtitleColor",
+          "value": "255,235,59"
         }
       ]
     }

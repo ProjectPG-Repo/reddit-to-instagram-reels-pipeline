@@ -24,8 +24,8 @@ class VideoProcessorConfig:
     emoji_font_blob_name: str = "seguiemj.ttf"
     logo_blob_name: str = "trans-logo.png"
     font_size: int = 48
-    caption_color: Tuple[int, int, int] = (255, 255, 255)
-    subtitle_color: Tuple[int, int, int] = (255, 235, 59)
+    default_caption_color: Tuple[int, int, int] = field(default_factory=lambda: tuple(map(int, os.getenv("DefaultCaptionColor", "255,255,255").split(','))))
+    default_subtitle_color: Tuple[int, int, int] = field(default_factory=lambda: tuple(map(int, os.getenv("DefaultSubtitleColor", "255,235,59").split(','))))
     default_reel_background_color: Tuple[int, int, int] = field(default_factory=lambda: tuple(map(int, os.getenv("DefaultReelBackgroundColor", "100,65,165").split(','))))
 
     @classmethod
