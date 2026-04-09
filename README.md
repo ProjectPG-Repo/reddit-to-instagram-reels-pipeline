@@ -73,10 +73,10 @@ ClipTastrophe is a fully automated serverless content pipeline built with Azure 
 - Deployed via GitHub Actions CI/CD with Bicep and YAML
 - Running cost ~**£7/month** to process ~300 videos
 - First month:
-  - **300,000 accounts reached**
+  - **381,636 accounts reached**
   - **742,708 views**
   - **47,557 interactions**
-  - **6.4% engagement rate** on Instagram
+  - **12.46% engagement rate** on Instagram
 
 ## Folder Structure
 - `Bicep/`
