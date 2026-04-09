@@ -3,11 +3,11 @@
 ## Overview
 ClipTastrophe is a fully automated serverless content pipeline built with Azure Functions. It scrapes trending clips from Reddit’s `r/LivestreamFail`, processes them into Instagram-ready Reels, generates captions and summaries via Azure OpenAI, applies subtitles and branding with MoviePy, and publishes directly to Instagram Reels through the Instagram Graph API.
 
-![ClipTastrophe architecture](diagrams/Cliptastrophie_system_diagram.drawio.png)
+![ClipTastrophe architecture](Diagrams/Cliptastrophie_system_diagram.drawio.png)
 
-![ClipTastrophe analytics 1](diagrams/Cliptastrophie_analytics_1.webp)
+![ClipTastrophe analytics 1](Diagrams/Cliptastrophie_analytics_1.webp)
 
-![ClipTastrophe analytics 2](diagrams/Cliptastrophie_analytics_2.webp)
+![ClipTastrophe analytics 2](Diagrams/Cliptastrophie_analytics_2.webp)
 
 ## Architecture
 - `Bicep/` contains Azure deployment templates for infrastructure provisioning.
