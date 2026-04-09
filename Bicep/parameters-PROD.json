@@ -41,6 +41,9 @@
     "srtBlobStorageName": {
       "value": "srtblobs"
     },
+    "reelContainerTrackingStorageName": {
+      "value": "reel-container-tracking"
+    },
     "appSettings": {
       "value": [
         {
@@ -92,6 +95,78 @@
           "value": "2024-05-01-preview"
         },
         {
+          "name": "FontBlobName",
+          "value": "Roobert-Bold.otf"
+        },
+        {
+          "name": "EmojiFontBlobName",
+          "value": "seguiemj.ttf"
+        },
+        {
+          "name": "VideoTargetAspectRatio",
+          "value": "9:16"
+        },
+        {
+          "name": "DefaultSubtitleFontSize",
+          "value": "48"
+        },
+        {
+          "name": "DefaultCaptionFontSize",
+          "value": "100"
+        },
+        {
+          "name": "LogoHeight",
+          "value": "280"
+        },
+        {
+          "name": "FFMpegPreset",
+          "value": "ultrafast"
+        },
+        {
+          "name": "VideoOutputBitrate",
+          "value": "1000k"
+        },
+        {
+          "name": "AudioCodec",
+          "value": "aac"
+        },
+        {
+          "name": "AudioOutputBitrate",
+          "value": "96k"
+        },
+        {
+          "name": "CaptionMarginRatio",
+          "value": "0.45"
+        },
+        {
+          "name": "CaptionWidthPadding",
+          "value": "100"
+        },
+        {
+          "name": "SubtitleWidthPadding",
+          "value": "80"
+        },
+        {
+          "name": "CaptionBaseImageHeight",
+          "value": "380"
+        },
+        {
+          "name": "SubtitleBaseImageHeight",
+          "value": "180"
+        },
+        {
+          "name": "CaptionLineSpacing",
+          "value": "5"
+        },
+        {
+          "name": "EmojiScaleFactor",
+          "value": "0.85"
+        },
+        {
+          "name": "LogoBlobName",
+          "value": "trans-logo.png"
+        },    
+        {
           "name": "logoBlobStorage",
           "value": "logo"
         },
@@ -110,6 +185,106 @@
         {
           "name": "redditPollingInterval",
           "value": "2"
+        },
+        {
+          "name": "VideoContainerName",
+          "value": "outbound"
+        },
+        {
+          "name": "RedditSubreddit",
+          "value": "livestreamfail"
+        },
+        {
+          "name": "RedditQueryLimit",
+          "value": "20"
+        },
+        {
+          "name": "RedditMinScore",
+          "value": "400"
+        },
+        {
+          "name": "RedditDesiredVideoCount",
+          "value": "5"
+        },
+        {
+          "name": "RedditMaxProcessingVideos",
+          "value": "2"
+        },
+        {
+          "name": "RedditMaxVideoDurationSeconds",
+          "value": "90"
+        },
+        {
+          "name": "AllowedVideoAspectRatio",
+          "value": "16x9"
+        },
+        {
+          "name": "RedditAspectRatioTolerance",
+          "value": "0.02"
+        },
+        {
+          "name": "RedditAllowedLinkPlatforms",
+          "value": "twitch.tv,youtube.com,kick.com,v.redd.it"
+        },
+        {
+          "name": "MirrorScraperTimerSchedule",
+          "value": "0 */30 * * * *"
+        },
+        {
+          "name": "SupportedVideoExtensions",
+          "value": ".mp4,.mov,.avi,.mkv"
+        },
+        {
+          "name": "InstagramGraphApiBase",
+          "value": "https://graph.facebook.com/v21.0"
+        },
+        {
+          "name": "InstagramMaxCaptionLength",
+          "value": "2200"
+        },
+        {
+          "name": "InstagramMaxWaitTime",
+          "value": "600"
+        },
+        {
+          "name": "InstagramPollInterval",
+          "value": "10"
+        },
+        {
+          "name": "InstagramMaxRetries",
+          "value": "3"
+        },
+        {
+          "name": "InstagramBackoffBase",
+          "value": "2"
+        },
+        {
+          "name": "InstagramMaxNetworkRetries",
+          "value": "5"
+        },
+        {
+          "name": "ReelContainerTrackingStore",
+          "value": "reel-container-tracking"
+        },
+        {
+          "name": "DefaultReelBackgroundColor",
+          "value": "100,65,165"
+        },
+        {
+          "name": "DefaultCaptionColor",
+          "value": "255,255,255"
+        },
+        {
+          "name": "DefaultSubtitleColor",
+          "value": "255,235,59"
+        },
+        {
+          "name": "EmojiGenerationPrompt",
+          "value": "You are an AI specialized in finding suitable emojis for Instagram clips of livestreams. You will be provided with a video title and subtitle text. Return only one or two emojis. Do not add any additional text."
+        },
+        {
+          "name": "CaptionGenerationPrompt",
+          "value": "You have been given a title for an Instagram reel based on livestream clips. You have also been given the subtitle text for it. Please create a caption and hashtags using full context. Do not include emojis. Keep it short and within Instagram caption limits."
         }
       ]
     }
