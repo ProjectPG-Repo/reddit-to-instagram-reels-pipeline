@@ -88,8 +88,3 @@ ClipTastrophe is a fully automated serverless content pipeline built with Azure 
   - `InstagramAccessTokenDetails/`
 - `Functions/requirements.txt`
   - Python dependencies
-
-## Notes
-- `Functions/VideoProcessor/Models/video_processing_config.py` defines required environment variables and runtime config.
-- `Functions/InstagramReelsUploader/Services/instagram_service.py` contains Instagram Graph API upload and polling logic.
-- `Functions/MirrorScraper/Services/mirror_scraper_service.py` handles Reddit scraping and inbound blob lifecycle.
